@@ -27,3 +27,24 @@ class PathSyntaxError(KerfError, ValueError):
 
 class SingularTransformError(KerfError, ValueError):
     """An affine transform cannot be inverted (determinant ~ 0)."""
+
+
+class ProjectLoadError(KerfError):
+    """A project file is unreadable, hostile or invalid. `.where` is a JSON path or zip member."""
+
+    def __init__(self, message: str, where: str | None = None) -> None:
+        self.where = where
+        self.reason = message
+        super().__init__(f"{where}: {message}" if where else message)
+
+
+class SchemaVersionError(ProjectLoadError):
+    """The file's schema_version is newer than this build understands."""
+
+
+class ProjectSaveError(KerfError):
+    """A project (or other file) could not be written; the previous file is untouched."""
+
+
+class AssetError(KerfError, ValueError):
+    """An asset (image) was rejected: wrong type, too large or undecodable."""
