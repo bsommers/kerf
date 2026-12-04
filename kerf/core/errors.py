@@ -85,3 +85,25 @@ class GrblCommandError(KerfError):
         self.code = code
         self.text = text
         super().__init__(f"error:{code} {text}")
+
+
+class GcodeParseError(KerfError, ValueError):
+    """G-code outside the supported subset. `.line_no` is 1-based."""
+
+    def __init__(self, line_no: int, message: str) -> None:
+        self.line_no = line_no
+        self.reason = message
+        super().__init__(f"line {line_no}: {message}")
+
+
+class ImportFileError(KerfError, ValueError):
+    """An SVG, DXF or image file could not be imported (unsupported, hostile or too large)."""
+
+    def __init__(self, message: str, path_name: str | None = None) -> None:
+        self.path_name = path_name
+        self.reason = message
+        super().__init__(f"{path_name}: {message}" if path_name else message)
+
+
+class BatchError(KerfError):
+    """A batch file or its saved state is invalid, or resuming it is not allowed."""
