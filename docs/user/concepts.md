@@ -1,7 +1,7 @@
 # Concepts
 
-!!! info "Status: planned (Tasks 3, 8, 9)"
-    The unit conversion core is available (Task 3). The rest of this page describes the planned design of the planner and G-code emitter.
+!!! info "Status: partly implemented (Tasks 3, 5-8 done; Task 9 planned)"
+    Units, the planners and the job transforms exist in the core library. The G-code emitter (Task 9) is planned, and nothing here is reachable from a GUI or CLI yet.
 
 ## Units
 

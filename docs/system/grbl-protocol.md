@@ -1,7 +1,7 @@
 # GRBL protocol, streamer and controller
 
 !!! info "Status: partly implemented (plan §4.4, §5.4, §10 A1/A5/A6/A8/A22/A23)"
-    Done: Task 10 (message parser, `kerf.grbl.protocol`) and Task 11 (serial transport, port ranking, `FakeGrbl` simulator). Planned: Task 12 (controller and streamer). Task 2 (read-only hardware probe) needs the A5 and is not done.
+    Done: Task 10 (message parser, `kerf.grbl.protocol`) and Task 11 (serial transport, port ranking, `FakeGrbl` simulator) and Task 12 (character-counting streamer and `Controller` with the A5 safe-stop sequence and console filter). Task 2 (read-only hardware probe) needs the A5 and is not done.
 
 Target firmware: GRBL 1.1 over USB serial (research D1, D9). Package `kerf.grbl`.
 

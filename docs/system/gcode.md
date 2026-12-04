@@ -1,7 +1,7 @@
 # G-code: emitter, parser, preflight
 
 !!! info "Status: design (plan §4.3, §5.2, §10 A2/A3/A6/A7/A13/A26). Not implemented"
-    Task 9. Depends on Task 8 (planner) and Task 3 (done).
+    Task 9. Its inputs, the planner (Task 8) and the units core (Task 3), are done.
 
 ## Emitter contract (plan §4.3)
 

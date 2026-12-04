@@ -1,7 +1,7 @@
 # Rotary math
 
-!!! info "Status: design (research D6, plan §4.5, §10 A4/A10/A11). Not implemented"
-    `kerf/plan/rotary.py` is part of Task 8; the GUI flow is Task 20. The ATOMSTACK R3 values (3200 steps/rev, 20 mm roller) are placeholders marked `verified=false` until measured.
+!!! info "Status: partly implemented (research D6, plan §4.5, §10 A4/A10/A11)"
+    Done: `kerf/plan/rotary.py` and the rotary Y and feed scaling in `apply_job_transforms` (Task 8). Planned: preview wrap (Task 9) and the GUI flow (Task 20). The ATOMSTACK R3 values (3200 steps/rev, 20 mm roller) are placeholders marked `verified=false` until measured.
 
 ## Derivation (D6)
 

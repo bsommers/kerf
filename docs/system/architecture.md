@@ -1,7 +1,7 @@
 # Architecture
 
-!!! info "Status: design (plan §3, §5, §10). Only the scaffold and the units/geometry core exist"
-    Implemented: Task 1 (scaffold, verify gate, layering and network guards). Task 3 (`kerf.core.units`, `geometry`) is done. Every other package below is planned. The authority is [plan.md](../specs/001-kerf-laser-app/plan.md); §10 amendments override earlier text.
+!!! info "Status: core library partly implemented (plan §3, §5, §10)"
+    Implemented: `kerf.core` (units, geometry, document, project file, config), `kerf.plan` (line, fill, raster, job, rotary, estimate), `kerf.grbl` (protocol, transport, simulator, streamer, controller), `kerf.registration` and `kerf.materials`. Planned: `kerf.gcode`, `kerf.app`, `kerf.gui`, `kerf.vision`, packaging. See the [Roadmap](roadmap.md). The authority is [plan.md](../specs/001-kerf-laser-app/plan.md); §10 amendments override earlier text.
 
 Kerf is a PySide6 desktop app and a `kerf` CLI over one pure, deterministic planner and emitter. Both front ends reach the same services, so a GUI job and a CLI job produce the same G-code bytes.
 

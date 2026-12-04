@@ -1,7 +1,7 @@
 # Running jobs
 
-!!! info "Status: planned (Tasks 12, 15, 18)"
-    Connection, control and the wizard are not implemented. This page is the design. Where the specification does not give exact wording or layout, this page says so.
+!!! info "Status: planned (Tasks 15, 18; Task 12 done)"
+    The machine controller exists in the core library (Task 12), but there is no GUI or CLI command to use it yet, and the wizard is not implemented. This page is the design. Where the specification does not give exact wording or layout, this page says so.
 
 !!! warning
     Read [Safety](safety.md) first. Wear eye protection rated for the laser's wavelength, keep the machine in sight, and use scrap material while testing.

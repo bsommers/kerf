@@ -1,6 +1,6 @@
 # Roadmap
 
-!!! info "Status: Tasks 1, 3, 4 and 10 done; all others planned"
+!!! info "Status: Tasks 1, 3-8, 8b and 10-14 done; Task 2 needs hardware; Tasks 9 and 15-25 planned"
     Source: plan §7 and the amended dependency graph (A16). Task 8b is numbered after 8 but is a prerequisite of Task 8 (A16).
 
 ## Tasks
@@ -12,14 +12,14 @@
 | 3 | Units and geometry (`kerf/core/{units,geometry,errors}`) | 1 | done |
 | 4 | Document model, assets, project file (owns `MachineProfile`, `Fixture`, `RotarySettings` models) | 3 | done |
 | 5 | Shapes to polylines; line planner with kerf offset | 4 | done |
-| 6 | Fill planner | 5 | planned |
-| 7 | Raster planner (`RasterRows`) | 5 | planned |
+| 6 | Fill planner | 5 | done |
+| 7 | Raster planner (`RasterRows`) | 5 | done |
 | 8b | `registration/fit.py` core (K-01 to K-03) | 3 | done |
-| 8 | Job planner, transforms, estimate, rotary | 6, 7, 8b, 10 | planned |
+| 8 | Job planner, transforms, estimate, rotary | 6, 7, 8b, 10 | done |
 | 9 | G-code emitter, parser, preflight, goldens | 8 | planned |
 | 10 | GRBL protocol parser and tables | 3 | done |
 | 11 | Transports and FakeGrbl | 10 | done |
-| 12 | Streamer and Controller | 11 | planned |
+| 12 | Streamer and Controller | 11 | done |
 | 13 | Config, machine profiles, presets | 4 | done |
 | 14 | Material database | 4 | done |
 | 15 | App services, command registry, CLI, batch | 9, 12, 13, 14 | planned |
