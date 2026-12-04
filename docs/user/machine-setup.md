@@ -1,7 +1,7 @@
 # Machine setup
 
-!!! info "Status: planned (Tasks 2, 13)"
-    Machine profiles, the bundled A5 profile and the probe script are not implemented yet. This page describes the design.
+!!! info "Status: partly implemented (Task 13 done; Task 2 planned)"
+    Machine profiles and the bundled A5 profile exist in the core library, with no GUI or CLI for them yet. The probe script (Task 2) needs the hardware and is not done.
 
 ## Machine profiles
 

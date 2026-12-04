@@ -6,7 +6,7 @@ the R3 roller rotary, air assist and honeycomb table.
 
 !!! warning "Early development"
     Kerf is not usable for laser work yet. Implemented today: the project scaffold and verification gate, the units and
-    geometry core, the document model and project file format, and the GRBL message parser. Everything else in these docs is the **design**, and each page shows its status
+    geometry core, the document model and project file format, the GRBL message parser, serial transport and simulator, the line planner, registration fitting, machine profiles and presets, and the material database. Everything else in these docs is the **design**, and each page shows its status
     at the top. See the [Roadmap](system/roadmap.md) for progress.
 
 ## Planned capabilities

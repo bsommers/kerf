@@ -1,7 +1,7 @@
 # Job pipeline
 
-!!! info "Status: design (plan §3, §4.2-4.3, §10 A4/A10/A11/A12). Not implemented"
-    Tasks 5-9 build the planner and emitter; Task 12 the controller. Task 3 (units/geometry, the first dependency) is done.
+!!! info "Status: partly implemented (plan §3, §4.2-4.3, §10 A4/A10/A11/A12)"
+    Done: Task 5 (shapes to polylines and the line planner, `kerf.plan`). Planned: Tasks 6-9 (fill, image, emitter, preview) and Task 12 (controller).
 
 All G-code comes from one path. The same stages serve the GUI, the CLI and the batch runner.
 

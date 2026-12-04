@@ -1,7 +1,7 @@
 # Vision and registration
 
-!!! info "Status: design (research D7/D8, plan §4.5, §10 A4/A20/A21). Not implemented"
-    `fit_points` core is Task 8b (depends on Task 3, done). Camera and lens work is Task 21; the registration dialog is Task 22.
+!!! info "Status: partly implemented (research D7/D8, plan §4.5, §10 A4/A20/A21)"
+    Done: the `fit_points` core (Task 8b, `kerf.registration.fit`). Camera and lens work is Task 21; the registration dialog is Task 22.
 
 ## Lens calibration (D8)
 

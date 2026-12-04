@@ -1,7 +1,7 @@
 # Data formats
 
-!!! info "Status: design (data-model.md, plan §5.7-5.8, §10 A2/A4/A18). Not implemented"
-    Task 4 (document, project zip, atomic writes) and Task 13 (config, profiles, presets) are planned. Task 14 covers the material DB. This page summarises; [data-model.md](../specs/001-kerf-laser-app/data-model.md) is the schema authority.
+!!! info "Status: implemented (data-model.md, plan §5.7-5.8, §10 A2/A4/A18)"
+    Done: Task 4 (document, project zip, atomic writes), Task 13 (config, profiles, presets) and Task 14 (material DB). This page summarises; [data-model.md](../specs/001-kerf-laser-app/data-model.md) is the schema authority.
 
 ## Common rules
 

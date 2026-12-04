@@ -11,17 +11,17 @@
 | 2 | Read-only hardware probe tool (`scripts/probe_machine.py`) | 1 | planned |
 | 3 | Units and geometry (`kerf/core/{units,geometry,errors}`) | 1 | done |
 | 4 | Document model, assets, project file (owns `MachineProfile`, `Fixture`, `RotarySettings` models) | 3 | done |
-| 5 | Shapes to polylines; line planner with kerf offset | 4 | planned |
+| 5 | Shapes to polylines; line planner with kerf offset | 4 | done |
 | 6 | Fill planner | 5 | planned |
 | 7 | Raster planner (`RasterRows`) | 5 | planned |
-| 8b | `registration/fit.py` core (K-01 to K-03) | 3 | planned |
+| 8b | `registration/fit.py` core (K-01 to K-03) | 3 | done |
 | 8 | Job planner, transforms, estimate, rotary | 6, 7, 8b, 10 | planned |
 | 9 | G-code emitter, parser, preflight, goldens | 8 | planned |
 | 10 | GRBL protocol parser and tables | 3 | done |
-| 11 | Transports and FakeGrbl | 10 | planned |
+| 11 | Transports and FakeGrbl | 10 | done |
 | 12 | Streamer and Controller | 11 | planned |
-| 13 | Config, machine profiles, presets | 4 | planned |
-| 14 | Material database | 4 | planned |
+| 13 | Config, machine profiles, presets | 4 | done |
+| 14 | Material database | 4 | done |
 | 15 | App services, command registry, CLI, batch | 9, 12, 13, 14 | planned |
 | 16 | GUI shell and canvas | 15 | planned |
 | 17 | GUI tools, properties, layers, presets, material picker | 16 | planned |

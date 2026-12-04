@@ -1,7 +1,7 @@
 # Materials and presets
 
-!!! info "Status: planned (Tasks 14, 17, 23)"
-    The material database, presets and test grid are not implemented. This page describes the design.
+!!! info "Status: partly implemented (Tasks 13, 14 done; 17, 23 planned)"
+    The material database and preset storage exist in the core library. There is no GUI or CLI for them yet, and the test grid is not implemented.
 
 ## Materials database
 
