@@ -26,6 +26,7 @@ from PySide6.QtGui import (
     QWheelEvent,
 )
 from PySide6.QtWidgets import (
+    QGraphicsItem,
     QGraphicsScene,
     QGraphicsView,
     QGridLayout,
@@ -96,6 +97,7 @@ class CanvasScene(QGraphicsScene):
         self.signals = signals
         self.assets = assets
         self.show_grid = True
+        self.background_item: QGraphicsItem | None = None
         self.items_by_id: dict[UUID, ShapeGraphicsItem] = {}
         self._colors: dict[str, str] = {}
         self.setSceneRect(
@@ -119,9 +121,23 @@ class CanvasScene(QGraphicsScene):
         return None if f is None else QRectF(f.x_mm, f.y_mm, f.w_mm, f.h_mm)
 
     # ------------------------------------------------------------------ document sync
+    def set_background_item(self, item: QGraphicsItem | None) -> None:
+        """Install (or remove) the camera overlay: kept below the shapes and across ``load``."""
+        old = self.background_item
+        if old is not None and old.scene() is self:
+            self.removeItem(old)
+        self.background_item = item
+        if item is not None:
+            self.addItem(item)
+
     def load(self, doc: Document) -> None:
         self.items_by_id.clear()  # before clear(): its selectionChanged must not see dead items
+        bg = self.background_item
+        if bg is not None and bg.scene() is self:
+            self.removeItem(bg)  # clear() would delete it
         self.clear()
+        if bg is not None:
+            self.addItem(bg)
         self._colors = {la.id: la.color for la in doc.layers}
         for s in doc.shapes:
             self._add(s)

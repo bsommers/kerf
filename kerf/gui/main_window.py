@@ -27,6 +27,7 @@ from kerf.core.document import CutSettings, Document, Layer
 from kerf.core.errors import KerfError
 from kerf.core.project import load_project, save_project
 from kerf.core.units import Unit
+from kerf.gui.camera_dock import CameraDock
 from kerf.gui.canvas import CanvasScene, CanvasWidget
 from kerf.gui.layers_panel import LayersPanel
 from kerf.gui.material_dialog import run_material_dialog
@@ -106,12 +107,13 @@ class MainWindow(QMainWindow):
         self.properties_panel = PropertiesPanel(self.scene, self.service, self.editor, self.signals)
         self.console_view = QPlainTextEdit()
         self.console_view.setReadOnly(True)
+        self.camera_dock = CameraDock(self.ctx, self.scene)
         contents: dict[str, QWidget] = {
             "layers": self.layers_panel,
             "properties": self.properties_panel,
             "machine": QLabel("Not connected."),
             "console": self.console_view,
-            "camera": QLabel("Camera off."),
+            "camera": self.camera_dock,
         }
         for key, title, area in DOCKS:
             dock = QDockWidget(title, self)

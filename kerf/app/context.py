@@ -15,6 +15,7 @@ from kerf.core.units import Unit
 from kerf.grbl.ports import PortInfo, list_ports
 from kerf.grbl.transport import Transport, open_transport
 from kerf.materials.db import MaterialDB
+from kerf.vision.source import CameraSource, open_camera
 
 ENV_CONFIG_DIR = "KERF_CONFIG_DIR"
 ENV_DATA_DIR = "KERF_DATA_DIR"
@@ -39,6 +40,7 @@ class AppContext:
     data_dir: Path
     open_transport: Callable[[str, int], Transport] = open_transport
     list_ports: Callable[[], list[PortInfo]] = list_ports
+    open_camera: Callable[[str], CameraSource] = open_camera
     options: GlobalOptions = field(default_factory=GlobalOptions)
 
     @classmethod
