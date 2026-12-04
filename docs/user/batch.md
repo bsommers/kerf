@@ -1,7 +1,7 @@
 # Batch
 
-!!! info "Status: planned (Tasks 15, 23)"
-    Batch running is not implemented. The `.kerfbatch.toml` format below is the design from the data model and may still change before release.
+!!! info "Status: command line available (Task 15); Batch window planned (Task 23)"
+    `kerf batch` runs, saves state after each copy and resumes, tested against the simulator only. Without a terminal to answer prompts, a job with a prompt stops the batch.
 
 A batch runs several projects in sequence, with a number of copies each and an optional pause for you between copies. The same runner serves the Batch window (Task 23) and `kerf batch` (Task 15).
 

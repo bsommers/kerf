@@ -1,7 +1,7 @@
 # Concepts
 
-!!! info "Status: partly implemented (Tasks 3, 5-8 done; Task 9 planned)"
-    Units, the planners and the job transforms exist in the core library. The G-code emitter (Task 9) is planned, and nothing here is reachable from a GUI or CLI yet.
+!!! info "Status: implemented (Tasks 3, 5-9, 15)"
+    Units, planners, transforms and the G-code emitter exist and are reachable from the command line. The GUI is planned.
 
 ## Units
 

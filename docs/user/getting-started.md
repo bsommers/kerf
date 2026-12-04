@@ -1,7 +1,7 @@
 # Getting started
 
-!!! info "Status: scaffold and core units/geometry only"
-    Only the checks in the first section work today. The tour in the second section is the **planned** first-job workflow. Do not expect any of its buttons or commands to exist yet.
+!!! info "Status: command line available; GUI planned"
+    The `kerf` commands work today (see [Command line](cli.md)). The GUI tour in the second section is the **planned** first-job workflow; its buttons do not exist yet.
 
 ## What you can run today
 

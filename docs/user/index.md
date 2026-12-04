@@ -1,7 +1,7 @@
 # Kerf user guide
 
 !!! info "Status: early development"
-    Kerf is a GRBL laser engraving and cutting application tuned first for the ATOMSTACK A5 with the R3 rotary. Today the core library exists (units, project files, planners, the GRBL controller, materials and profiles), with no GUI and almost no CLI yet. Everything else in this guide describes the **planned design** taken from the project specification, and is not usable yet. Each page opens with a status box that says which parts exist.
+    Kerf is a GRBL laser engraving and cutting application tuned first for the ATOMSTACK A5 with the R3 rotary. Today the core library and the `kerf` command line exist (planning, G-code export, preview, import, machine control and batch against the simulator). There is no GUI yet, and nothing has been tested on a real A5. Everything else in this guide describes the **planned design** taken from the project specification, and is not usable yet. Each page opens with a status box that says which parts exist.
 
 | Page | What it covers |
 |---|---|

@@ -1,7 +1,7 @@
 # Safety
 
-!!! info "Status: guidance now, software protections planned"
-    The advice in the first half applies to any laser today. The software protections in the second half describe the planned design and are **not implemented yet**. None of this replaces your laser's own manual.
+!!! info "Status: guidance now; software protections in the core and CLI, not yet hardware-tested"
+    The advice in the first half applies to any laser today. The software protections in the second half exist in the core library and the command line (safe stop, console filter, fire limits, `--confirm-safety`, preflight). The GUI parts (hold-to-fire, wizard) are planned, and nothing has been tested on a real A5 yet. None of this replaces your laser's own manual.
 
 A 5.5 W diode laser can blind you, ignite materials and start a fire. Kerf can reduce some risks. It cannot remove them.
 

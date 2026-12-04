@@ -1,8 +1,9 @@
 # Command line
 
-!!! info "Status: partly available"
-    Available today: `kerf --help` and `kerf --version`. Every command below is **planned** (Task 15 unless noted), and the
-    grammar is fixed by plan amendment [A27](../specs/001-kerf-laser-app/plan.md#10-review-amendments-binding).
+!!! info "Status: available (Task 15)"
+    Every command below is implemented. Machine commands are tested against the built-in simulator (`--port fake://`)
+    but **not yet on a real A5** (Task 25). Settings and data live in your user config and data folders; set
+    `KERF_CONFIG_DIR` and `KERF_DATA_DIR` to use other folders. The grammar is fixed by plan amendment [A27](../specs/001-kerf-laser-app/plan.md#10-review-amendments-binding).
 
 ## Grammar
 

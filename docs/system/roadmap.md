@@ -1,6 +1,6 @@
 # Roadmap
 
-!!! info "Status: Tasks 1, 3-8, 8b and 10-14 done; Task 2 needs hardware; Tasks 9 and 15-25 planned"
+!!! info "Status: Tasks 1, 3-15, 8b and 19 done; Task 2 needs hardware; Tasks 16-18 and 20-25 planned"
     Source: plan §7 and the amended dependency graph (A16). Task 8b is numbered after 8 but is a prerequisite of Task 8 (A16).
 
 ## Tasks
@@ -16,17 +16,17 @@
 | 7 | Raster planner (`RasterRows`) | 5 | done |
 | 8b | `registration/fit.py` core (K-01 to K-03) | 3 | done |
 | 8 | Job planner, transforms, estimate, rotary | 6, 7, 8b, 10 | done |
-| 9 | G-code emitter, parser, preflight, goldens | 8 | planned |
+| 9 | G-code emitter, parser, preflight, goldens | 8 | done |
 | 10 | GRBL protocol parser and tables | 3 | done |
 | 11 | Transports and FakeGrbl | 10 | done |
 | 12 | Streamer and Controller | 11 | done |
 | 13 | Config, machine profiles, presets | 4 | done |
 | 14 | Material database | 4 | done |
-| 15 | App services, command registry, CLI, batch | 9, 12, 13, 14 | planned |
+| 15 | App services, command registry, CLI, batch | 9, 12, 13, 14 | done |
 | 16 | GUI shell and canvas | 15 | planned |
 | 17 | GUI tools, properties, layers, presets, material picker | 16 | planned |
 | 18 | GUI machine control, preview, start-job wizard | 17 | planned |
-| 19 | Importers (SVG, DXF, image) | 4, 5 | planned |
+| 19 | Importers (SVG, DXF, image) | 4, 5 | done |
 | 20 | Rotary (R3) end to end | 18, 8 | planned |
 | 21 | Camera | 16, 13 | planned |
 | 22 | Registration (GUI dialog) | 18, 21 | planned |

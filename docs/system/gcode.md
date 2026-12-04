@@ -1,7 +1,7 @@
 # G-code: emitter, parser, preflight
 
-!!! info "Status: design (plan §4.3, §5.2, §10 A2/A3/A6/A7/A13/A26). Not implemented"
-    Task 9. Its inputs, the planner (Task 8) and the units core (Task 3), are done.
+!!! info "Status: implemented (plan §4.3, §5.2, §10 A2/A3/A6/A7/A13/A26)"
+    Done: Task 9 (`kerf.gcode`: emitter, parser, preflight, headless render; 12 golden projects regenerated only by `scripts/gen_golden.py --accept`). Not yet run on a real A5 (Task 25).
 
 ## Emitter contract (plan §4.3)
 

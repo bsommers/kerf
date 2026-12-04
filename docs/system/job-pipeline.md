@@ -1,7 +1,7 @@
 # Job pipeline
 
 !!! info "Status: partly implemented (plan §3, §4.2-4.3, §10 A4/A10/A11/A12)"
-    Done: Task 5 (line planner), Task 6 (fill), Task 7 (raster, `RasterRows`), Task 8 (`plan_job`, `apply_job_transforms`, estimate, rotary scale) and Task 12 (streamer and controller). Planned: Task 9 (G-code emitter, parser, preflight, preview).
+    Done: Task 5 (line planner), Task 6 (fill), Task 7 (raster, `RasterRows`), Task 8 (`plan_job`, `apply_job_transforms`, estimate, rotary scale) and Task 12 (streamer and controller). Task 9 (G-code emitter, parser, preflight, preview render) and Task 15 (`JobService`) are done too.
 
 All G-code comes from one path. The same stages serve the GUI, the CLI and the batch runner.
 

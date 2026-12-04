@@ -1,7 +1,7 @@
 # Safety model
 
-!!! info "Status: design (plan §5.4, §8, §10 A1/A5/A6). Not implemented"
-    No safety code exists yet. These are the invariants the implementation must meet and the tests that will check them. Nothing here has been verified on hardware; HIL (Task 25) is the final gate.
+!!! info "Status: implemented in core and CLI (plan §5.4, §8, §10 A1/A5/A6); GUI parts planned"
+    The controller (Task 12) and `JobService` (Task 15) implement these invariants against the simulator; `JobService` is the only path that starts a job and gates it on preflight and the safety ack. These are the invariants the implementation must meet and the tests that will check them. Nothing here has been verified on hardware; HIL (Task 25) is the final gate.
 
 ## Invariants (plan §5.4)
 
