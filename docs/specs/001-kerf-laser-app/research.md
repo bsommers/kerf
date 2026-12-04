@@ -99,3 +99,16 @@ These are **not assumed**. The A5 profile ships with the defaults below, each ma
 
 Diode lasers like the A5 emit at roughly 445–455 nm. The app's safety acknowledgement reminds the operator to wear eye
 protection **rated (OD) for the laser's wavelength**. The app does not certify any eyewear.
+
+## D10. Future Rust UI: Iced (decided by owner, 2026-12-03)
+
+When the UI moves from PySide6 to Rust, it uses **[Iced](https://iced.rs)** (Elm-style, pure-Rust, cross-platform, GPU-rendered
+canvas widget). Consequences for the Python phase:
+
+- Keep every non-UI concern Qt-free and behind the plan §4 contracts (already enforced by the layering test), so the
+  planner, G-code, GRBL and vision layers can be ported or wrapped (e.g. via PyO3) without touching UI code.
+- The GUI talks to the core only through `kerf.app.commands` / services; no business logic in `kerf.gui`. That is the
+  seam an Iced front end replaces.
+- Persisted formats (project zip, profiles, material DB, batch files) are language-neutral (JSON, SQLite, TOML) and
+  versioned, so a Rust build reads the same files.
+- No Qt-specific data (QPainterPath, QImage) is ever persisted; text is stored as outlines (D5).

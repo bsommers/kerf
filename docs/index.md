@@ -5,8 +5,8 @@ It is independent software in the same category as LightBurn. It is tuned first 
 the R3 roller rotary, air assist and honeycomb table.
 
 !!! warning "Early development"
-    Kerf is not usable for laser work yet. Implemented today: the project scaffold, the verification gate, and the
-    core unit and geometry modules. Everything else in these docs is the **design**, and each page shows its status
+    Kerf is not usable for laser work yet. Implemented today: the project scaffold and verification gate, the units and
+    geometry core, the document model and project file format, and the GRBL message parser. Everything else in these docs is the **design**, and each page shows its status
     at the top. See the [Roadmap](system/roadmap.md) for progress.
 
 ## Planned capabilities
@@ -30,3 +30,7 @@ the R3 roller rotary, air assist and honeycomb table.
 !!! danger "Laser safety"
     Class 4 diode lasers can blind you and start fires. Wear eyewear rated (OD) for your laser's wavelength (about 450 nm for
     the A5), and never leave a running job unattended. Software cannot make an unattended laser safe.
+
+---
+
+Kerf is free software, licensed under the [GNU GPL v3.0 or later](https://github.com/bsommers/kerf/blob/main/LICENSE).

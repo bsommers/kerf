@@ -802,3 +802,25 @@ happy+error. **UI-10** recent files. Tiers fixed: UI-04 = perf, UI-06 = perf, PE
 **A26 — Cross-platform goldens (low).** Coordinates are quantised to `10^-decimals` at the IR→emit boundary (`round` half-even), before
 formatting. Dependencies are pinned exactly in `uv.lock`. Vector goldens are byte-identical across OSes. Raster goldens are byte-identical on the
 reference OS (Linux x86-64) and compared move-by-move with a 1-pixel / 1-S-unit tolerance on others. E-06 amended.
+
+**A27 — CLI grammar (owner directive, 2026-12-03).** Every command follows
+`kerf [global options] <command> [command options] [arg ...]`. Options come before positional arguments, and each command has
+one level. Library commands take their action as the first positional argument (`kerf materials --category wood list`).
+- **Global options** (before `<command>`): `-h/--help`, `--version`, `-v/--verbose` (repeatable; `-vv` shows tracebacks),
+  `-q/--quiet`, `--json` (machine-readable output on stdout), `--units mm|in` (display units and the default for unit-less
+  length arguments), `--machine ID` (profile; default from prefs), `--port PORT|auto|fake://…`, `--no-color`.
+- **Commands:**
+  `gcode [-o FILE] [--origin MODE] [--anchor POS] [--offset X,Y] [--register POINTS.json] PROJECT` ·
+  `preview [-o FILE] [--px-per-mm N] PROJECT` · `check PROJECT` · `ports` · `probe [-o FILE]` · `home` · `unlock` ·
+  `frame [--confirm-safety] [--power PCT] PROJECT` · `run [--confirm-safety] [--origin MODE] [--anchor POS] PROJECT` ·
+  `batch [--confirm-safety] [--resume] BATCHFILE` ·
+  `testgrid [--powers MIN:MAX:STEP] [--speeds MIN:MAX:STEP] [--cell SIZE] [--gap SIZE] -o FILE` ·
+  `materials [--category C] [--laser ID] [--overwrite] list | show ID | export FILE | import FILE` ·
+  `presets list | show NAME | export FILE | import FILE` · `machines list | show ID | export ID FILE | import FILE`.
+- **Values:** lengths accept unit strings (`10`, `10mm`, `0.5in`, `3/8in`) parsed by `parse_length` with `--units` as the default.
+  Ranges are `MIN:MAX:STEP`. Points are `X,Y`. `--origin` is `absolute|user|current` and `--anchor` is `tl|tc|tr|ml|mc|mr|bl|bc|br`.
+- **Exit codes:** 0 success · 1 runtime error (bad file, I/O, validation) · 2 usage error (argparse) · 3 safety refusal
+  (missing `--confirm-safety`, or a preflight `block` issue) · 4 machine error (alarm, GRBL error, disconnect) · 130 interrupted
+  (Ctrl-C after the safe-stop sequence). L-03 now expects exit **3**, not 2.
+- **Output:** results go to stdout and diagnostics to stderr. An error is one line `kerf: error: …` with no traceback unless `-vv`. `--json` emits one
+  JSON document per command. `--port` and `--machine` are global because every machine-facing command shares them.
