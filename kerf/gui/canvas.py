@@ -8,13 +8,16 @@ display unit; the model is never touched by unit changes.
 from __future__ import annotations
 
 import math
+from typing import Protocol
 from uuid import UUID
 
+import shiboken6
 from PySide6.QtCore import QLineF, QPoint, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
     QFont,
+    QKeyEvent,
     QMouseEvent,
     QPainter,
     QPen,
@@ -42,6 +45,20 @@ SCENE_EXTENT_MM = 20000.0  # generous so panning and zooming never hit a scroll 
 RULER_PX = 24
 ZOOM_STEP = 1.25
 AA_MAX_ITEMS = 1500
+
+
+class ViewTool(Protocol):
+    """An interactive tool: each handler returns True when it consumed the event."""
+
+    def press(self, pos: QPointF, event: QMouseEvent) -> bool: ...
+
+    def move(self, pos: QPointF, event: QMouseEvent) -> bool: ...
+
+    def release(self, pos: QPointF, event: QMouseEvent) -> bool: ...
+
+    def double_click(self, pos: QPointF, event: QMouseEvent) -> bool: ...
+
+    def key(self, event: QKeyEvent) -> bool: ...
 
 
 def nice_step(min_step: float) -> float:
@@ -103,8 +120,8 @@ class CanvasScene(QGraphicsScene):
 
     # ------------------------------------------------------------------ document sync
     def load(self, doc: Document) -> None:
+        self.items_by_id.clear()  # before clear(): its selectionChanged must not see dead items
         self.clear()
-        self.items_by_id.clear()
         self._colors = {la.id: la.color for la in doc.layers}
         for s in doc.shapes:
             self._add(s)
@@ -114,7 +131,31 @@ class CanvasScene(QGraphicsScene):
         self.addItem(item)
         self.items_by_id[item.shape_id] = item
 
+    def selected_ids(self) -> set[UUID]:
+        return {
+            it.shape_id
+            for it in self.items_by_id.values()
+            if shiboken6.isValid(it) and it.isSelected()
+        }
+
+    def select_ids(self, ids: set[UUID]) -> None:
+        for sid, it in self.items_by_id.items():
+            it.setSelected(sid in ids and bool(it.flags() & it.GraphicsItemFlag.ItemIsSelectable))
+
     def on_document_changed(self, old: Document, new: Document) -> None:
+        """Sync items to ``new``, keeping the selection (one ``selectionChanged`` at most)."""
+        before = self.selected_ids() if old.id == new.id else set()
+        had = self.selected_ids()
+        blocked = self.blockSignals(True)
+        try:
+            self._sync_items(old, new)
+            self.select_ids(before)
+        finally:
+            self.blockSignals(blocked)
+        if self.selected_ids() != had:
+            self.selectionChanged.emit()
+
+    def _sync_items(self, old: Document, new: Document) -> None:
         colors = {la.id: la.color for la in new.layers}
         recolor = colors != self._colors
         self._colors = colors
@@ -205,6 +246,7 @@ class CanvasView(QGraphicsView):
             | QGraphicsView.OptimizationFlag.DontAdjustForAntialiasing
         )
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
+        self.tool: ViewTool | None = None  # the active interactive tool, set by kerf.gui.tools
         self._apply_scale()
         self.centerOn(scene.bed_rect.center())
 
@@ -271,6 +313,8 @@ class CanvasView(QGraphicsView):
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
             return
+        if self._tool_takes(event, "press"):
+            return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
@@ -280,7 +324,7 @@ class CanvasView(QGraphicsView):
             self._pan_from = pos
             self.pan_by(d.x(), d.y())
             event.accept()
-        else:
+        elif not self._tool_takes(event, "move"):
             super().mouseMoveEvent(event)
         self.cursor_moved.emit(self.mapToScene(pos))
 
@@ -290,7 +334,30 @@ class CanvasView(QGraphicsView):
             self.unsetCursor()
             event.accept()
             return
+        if self._tool_takes(event, "release"):
+            return
         super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if not self._tool_takes(event, "double_click"):
+            super().mouseDoubleClickEvent(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
+        if self.tool is not None and self.tool.key(event):
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def _tool_takes(self, event: QMouseEvent, which: str) -> bool:
+        """Offer a mouse event to the active tool; True when the tool consumed it."""
+        tool = self.tool
+        if tool is None:
+            return False
+        handler = getattr(tool, which)
+        if bool(handler(self.mapToScene(event.position().toPoint()), event)):
+            event.accept()
+            return True
+        return False
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)

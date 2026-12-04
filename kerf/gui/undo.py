@@ -79,3 +79,16 @@ class DocumentEditor:
     def set_layers(self, layers: Iterable[Layer], text: str = "Edit layers") -> None:
         new = list(layers)
         self._push(text, lambda s: s.set_layers(new))
+
+    def add_layers_and_shapes(
+        self, layers: Iterable[Layer], shapes: Iterable[Shape], text: str = "Import"
+    ) -> None:
+        """Append layers, then shapes (which may use them), as one undo step."""
+        new_layers, new_shapes = list(layers), list(shapes)
+
+        def op(s: DocumentService) -> Document:
+            before = s.set_layers([*s.document.layers, *new_layers])
+            s.add_shapes(new_shapes)
+            return before
+
+        self._push(text, op)

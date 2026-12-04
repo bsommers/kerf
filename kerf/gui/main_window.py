@@ -13,8 +13,6 @@ from PySide6.QtWidgets import (
     QDockWidget,
     QFileDialog,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
@@ -30,7 +28,11 @@ from kerf.core.errors import KerfError
 from kerf.core.project import load_project, save_project
 from kerf.core.units import Unit
 from kerf.gui.canvas import CanvasScene, CanvasWidget
+from kerf.gui.layers_panel import LayersPanel
+from kerf.gui.material_dialog import run_material_dialog
+from kerf.gui.properties import PropertiesPanel
 from kerf.gui.signals import GuiSignals
+from kerf.gui.tools import ToolManager
 from kerf.gui.undo import DocumentEditor
 
 DOCKS: tuple[tuple[str, str, Qt.DockWidgetArea], ...] = (
@@ -78,27 +80,35 @@ class MainWindow(QMainWindow):
         self.docks: dict[str, QDockWidget] = {}
         self._build_docks()
         self._build_menus()
+        self.tools = ToolManager(self)
+        self.layers_panel.active_layer_changed.connect(self.tools.set_active_layer)
         self.cursor_label = QLabel("")
         self.unit_label = QLabel("")
         self.statusBar().addPermanentWidget(self.cursor_label)
         self.statusBar().addPermanentWidget(self.unit_label)
         self.canvas.view.cursor_moved.connect(self._on_cursor)
         self.signals.unit_changed.connect(self._on_unit)
-        self.signals.document_changed.connect(lambda _o, _n: self._refresh_layers())
         self.undo_stack.cleanChanged.connect(self._on_clean_changed)
         self._on_unit(self.signals.unit)
-        self._refresh_layers()
         self._update_title()
         self.resize(1280, 800)
 
     # ------------------------------------------------------------------ docks
     def _build_docks(self) -> None:
-        self.layer_list = QListWidget()
+        self.layers_panel = LayersPanel(
+            self.ctx,
+            self.service,
+            self.editor,
+            self.signals,
+            guard=self._guard,
+            open_materials=lambda: run_material_dialog(self),
+        )
+        self.properties_panel = PropertiesPanel(self.scene, self.service, self.editor, self.signals)
         self.console_view = QPlainTextEdit()
         self.console_view.setReadOnly(True)
         contents: dict[str, QWidget] = {
-            "layers": self.layer_list,
-            "properties": QLabel("Select a shape to edit its properties."),
+            "layers": self.layers_panel,
+            "properties": self.properties_panel,
             "machine": QLabel("Not connected."),
             "console": self.console_view,
             "camera": QLabel("Camera off."),
@@ -109,16 +119,6 @@ class MainWindow(QMainWindow):
             dock.setWidget(contents[key])
             self.addDockWidget(area, dock)
             self.docks[key] = dock
-
-    def _refresh_layers(self) -> None:
-        self.layer_list.clear()
-        for la in self.service.document.layers:
-            item = QListWidgetItem(f"{la.name}  ({la.mode})")
-            item.setForeground(Qt.GlobalColor.white)
-            item.setBackground(QListWidgetItem().background())
-            item.setData(Qt.ItemDataRole.UserRole, la.id)
-            item.setData(Qt.ItemDataRole.DecorationRole, la.color)
-            self.layer_list.addItem(item)
 
     # ------------------------------------------------------------------ menus
     def _bind(self, cid: str, slot: Callable[[], None]) -> QAction:
@@ -146,7 +146,7 @@ class MainWindow(QMainWindow):
         quit_action.triggered.connect(self.close)
         file_menu.addAction(quit_action)
 
-        edit_menu = self.menuBar().addMenu("&Edit")
+        edit_menu = self.edit_menu = self.menuBar().addMenu("&Edit")
         self.undo_action = self.undo_stack.createUndoAction(self, "Undo")
         self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         self.redo_action = self.undo_stack.createRedoAction(self, "Redo")
