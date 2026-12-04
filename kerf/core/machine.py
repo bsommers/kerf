@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from kerf.core.document import FiniteFloat, KerfModel, NonNegMM, PosFloat, PosMM
+
+STANDARD_BAUDS: frozenset[int] = frozenset(
+    {9600, 19200, 38400, 57600, 115200, 230400, 250000, 460800, 921600}
+)
 
 
 class SetupProfile(KerfModel):
@@ -58,3 +62,10 @@ class MachineProfile(KerfModel):
     setup_profiles: dict[str, SetupProfile] = Field(default_factory=dict)
     probed: dict[int, str] | None = None
     verified: dict[str, bool] = Field(default_factory=dict)
+
+    @field_validator("baud")
+    @classmethod
+    def _standard_baud(cls, v: int) -> int:
+        if v not in STANDARD_BAUDS:
+            raise ValueError(f"baud {v} is not a standard rate: {sorted(STANDARD_BAUDS)}")
+        return v

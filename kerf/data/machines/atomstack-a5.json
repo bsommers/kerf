@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "atomstack-a5",
+  "name": "Atomstack A5",
+  "vendor": "Atomstack",
+  "model": "A5",
+  "bed_w_mm": 400.0,
+  "bed_h_mm": 410.0,
+  "display_unit_hint": "mm",
+  "origin": "front_left",
+  "s_max": 1000,
+  "baud": 115200,
+  "rx_buffer": 128,
+  "streaming": "char_count",
+  "has_homing": false,
+  "laser_optical_w": 5.5,
+  "fire_max_pct": 1.0,
+  "fire_max_s": 10.0,
+  "frame_power_pct": 0.0,
+  "air": "manual",
+  "fixtures": [
+    {
+      "id": "honeycomb-380x284",
+      "name": "Honeycomb 380x284",
+      "w_mm": 380.0,
+      "h_mm": 284.0,
+      "x_mm": 10.0,
+      "y_mm": 63.0,
+      "height_mm": 22.0
+    }
+  ],
+  "rotaries": [
+    {
+      "id": "r3",
+      "name": "Atomstack R3 roller rotary",
+      "kind": "roller",
+      "steps_per_rev": 3200.0,
+      "roller_diameter_mm": 20.0,
+      "needs_columns": true
+    }
+  ],
+  "setup_profiles": {
+    "flat": {"fixture_id": null, "camera_alignment": "flat"},
+    "honeycomb": {"fixture_id": "honeycomb-380x284", "camera_alignment": "honeycomb"},
+    "rotary": {"fixture_id": null, "camera_alignment": "rotary"}
+  },
+  "probed": null,
+  "verified": {
+    "bed": false,
+    "fixture_position": false,
+    "rotary_steps_per_rev": false,
+    "rotary_roller_diameter": false,
+    "laser_optical_w": false,
+    "s_max": false,
+    "has_homing": false,
+    "rx_buffer": false
+  }
+}
