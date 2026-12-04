@@ -1,8 +1,7 @@
 # Checkpoint — 2026-12-03
 
-**State:** Tasks 1 and 3 done (verify: 99 passed, matrix 14/148). Public repo https://github.com/bsommers/kerf; docs site (MkDocs Material, Actions → Pages) at https://bsommers.github.io/kerf/ with user + system docs; every page carries a status box that must be updated as tasks land.
-**Decided:** Python 3.12 + PySide6; Linux/Windows/macOS; internal units mm; M4 by default; preview drawn from emitted G-code; rotary handled by scaling Y in the emitter (never rewriting `$101`).
-**Docs:** `docs/specs/001-kerf-laser-app/{spec,plan,research,data-model,quickstart}.md`, `checklists/hil.md`.
-**Review:** adversarial review done; findings folded into plan.md §10 (A1–A26, binding).
-**As-built notes (Task 1):** Python 3.12.11 via `.python-version`; PySide6 6.12.1; tests are tier-marked by directory (`tests/<tier>/`, enforced in conftest); `@pytest.mark.case("ID")` links tests to matrix IDs; `scripts/matrix_coverage.py` reports coverage (add `--strict` to verify.sh after Task 24). The network guard raises `NetworkBlockedError` (not an `OSError`, so code that catches `OSError` cannot swallow it). Ruff excludes `docs/`.
-**Next:** Task 2 (read-only A5 probe, needs hardware) or Task 4 (document model + project file) / Task 10 (GRBL protocol parser), which can run in parallel.
+**State:** Tasks 1, 3, 4 and 10 are done. The gate passes on the Linux build host: 201 tests, matrix 23/148. Repo https://github.com/bsommers/kerf is public, GPL-3.0-or-later. Docs: Zensical → GitHub Pages (https://bsommers.github.io/kerf/). Every docs page has a status box, which must be updated when a task lands (roadmap rows, index "Implemented today").
+**Owner decisions:** Python 3.12 + PySide6 for now; a future Rust UI uses Iced (research D10); CLI grammar `kerf [global options] <command> [command options] [arg ...]` (plan A27); commits use the bsommers no-reply email (history rewritten); no secrets, hostnames, IPs, local paths or personal emails in the repo (enforced by `scripts/check_hygiene.py` + `tests/security/test_repo_hygiene.py`).
+**Process:** tasks run as parallel subagents, test-first. Afterwards: mutation-check the security tests, run the full gate on the Linux build host, commit one task per commit, then push.
+**Gotcha:** a force-push did not trigger the path-filtered docs workflow; dispatch it manually (`gh workflow run docs`).
+**Next:** Task 5 (shapes → polylines, line planner), Task 11 (transports + FakeGrbl), Task 13 (config/profiles/presets), Task 14 (material DB) and Task 8b (registration fit). These can run in parallel. Task 2 needs the A5 hardware.
