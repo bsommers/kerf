@@ -1,0 +1,220 @@
+"""BatchRunner: run ``.kerfbatch.toml`` jobs sequentially with crash-safe, resumable state."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+from pydantic import Field, ValidationError
+
+from kerf.app.services import JobOptions, JobService, MachineFault, wait_job
+from kerf.core.assets import AssetStore
+from kerf.core.atomic import atomic_write
+from kerf.core.document import Document, KerfModel
+from kerf.core.errors import BatchError, KerfError, ProjectLoadError, SafetyAckRequired
+from kerf.core.geometry import Pt
+from kerf.core.project import load_project
+
+BATCH_SCHEMA = 1
+STATE_SCHEMA = 1
+
+
+class JobSpec(KerfModel):
+    project: str
+    copies: Annotated[int, Field(ge=1, le=10_000)] = 1
+    origin_mode: Literal["absolute", "user_origin", "current_position"] | None = None
+    prompt: str | None = None
+
+
+class BatchFile(KerfModel):
+    schema_version: Literal[1]
+    machine: str | None = None
+    port: str | None = None
+    job: Annotated[list[JobSpec], Field(min_length=1)]
+
+
+@dataclass
+class LoadedJob:
+    spec: JobSpec
+    path: Path
+    doc: Document
+    assets: AssetStore
+
+
+@dataclass
+class Batch:
+    path: Path
+    sha256: str
+    machine: str | None
+    port: str | None
+    jobs: list[LoadedJob] = field(default_factory=list)
+
+
+@dataclass
+class BatchReport:
+    completed: list[tuple[int, int]]
+    executed: int = 0
+    aborted: bool = False
+    failed: dict[str, str] = field(default_factory=dict)
+
+
+def state_path(batch_path: Path) -> Path:
+    return batch_path.with_suffix(".state.json")
+
+
+def _contained(batch_dir: Path, name: str) -> Path:
+    if not name or "\x00" in name:
+        raise BatchError("job project path is empty or invalid")
+    rel = Path(name)
+    if rel.is_absolute() or rel.drive or rel.anchor:
+        raise BatchError(f"project path {name!r} must be relative to the batch file")
+    full = (batch_dir / rel).resolve()
+    try:
+        full.relative_to(batch_dir.resolve())
+    except ValueError as exc:
+        raise BatchError(f"project path {name!r} leaves the batch directory") from exc
+    if not full.is_file():
+        raise BatchError(f"project {name!r} not found next to the batch file")
+    return full
+
+
+def load_batch(path: Path) -> Batch:
+    """Parse and validate a batch file and load every project. Raises BatchError; no motion."""
+    path = Path(path)
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        raise BatchError(f"cannot read batch file: {exc}") from exc
+    try:
+        data: dict[str, Any] = tomllib.loads(raw.decode("utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise BatchError(f"invalid batch file: {exc}") from exc
+    version = data.get("schema_version")
+    if version != BATCH_SCHEMA:
+        raise BatchError(
+            f"unsupported batch schema_version {version!r} (supported: {BATCH_SCHEMA})"
+        )
+    try:
+        parsed = BatchFile.model_validate(data)
+    except ValidationError as exc:
+        err = exc.errors()[0]
+        where = ".".join(str(p) for p in err["loc"])
+        raise BatchError(f"invalid batch file at {where}: {err['msg']}") from exc
+    batch = Batch(path, hashlib.sha256(raw).hexdigest(), parsed.machine, parsed.port)
+    for spec in parsed.job:
+        full = _contained(path.parent, spec.project)
+        try:
+            doc, assets = load_project(full)
+        except ProjectLoadError as exc:
+            raise BatchError(f"project {spec.project!r}: {exc}") from exc
+        batch.jobs.append(LoadedJob(spec, full, doc, assets))
+    return batch
+
+
+class BatchRunner:
+    def __init__(
+        self,
+        batch_path: Path,
+        job_service: JobService,
+        prompt: Callable[[str], bool],
+        *,
+        confirm_safety: bool = False,
+    ) -> None:
+        self.batch_path = Path(batch_path)
+        self.jobs = job_service
+        self.prompt = prompt
+        self.confirm_safety = confirm_safety
+
+    # -- state ------------------------------------------------------------------------
+    def _read_state(self, batch: Batch) -> set[tuple[int, int]]:
+        sp = state_path(self.batch_path)
+        try:
+            raw = json.loads(sp.read_text(encoding="utf-8"))
+        except FileNotFoundError as exc:
+            raise BatchError("nothing to resume: no state file for this batch") from exc
+        except (OSError, ValueError) as exc:
+            raise BatchError(f"cannot read batch state: {exc}") from exc
+        if not isinstance(raw, dict) or raw.get("schema_version") != STATE_SCHEMA:
+            raise BatchError("batch state file has an unsupported format")
+        if raw.get("batch_sha256") != batch.sha256:
+            raise BatchError("the batch file changed since the partial run; resume refused")
+        done: set[tuple[int, int]] = set()
+        try:
+            for ji, ci in raw["completed"]:
+                if not (
+                    isinstance(ji, int)
+                    and isinstance(ci, int)
+                    and 0 <= ji < len(batch.jobs)
+                    and 0 <= ci < batch.jobs[ji].spec.copies
+                ):
+                    raise BatchError("batch state lists a copy that is not in the batch file")
+                done.add((ji, ci))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise BatchError("batch state file is malformed") from exc
+        return done
+
+    def _write_state(
+        self, batch: Batch, done: set[tuple[int, int]], failed: dict[str, str]
+    ) -> None:
+        doc = {
+            "schema_version": STATE_SCHEMA,
+            "batch_sha256": batch.sha256,
+            "completed": sorted([ji, ci] for ji, ci in done),
+            "failed": failed,
+        }
+        atomic_write(
+            state_path(self.batch_path), (json.dumps(doc, indent=2, sort_keys=True) + "\n").encode()
+        )
+
+    # -- run --------------------------------------------------------------------------
+    def run(self, resume: bool = False) -> BatchReport:
+        if not self.confirm_safety:
+            raise SafetyAckRequired("batch requires --confirm-safety; nothing was sent")
+        batch = load_batch(self.batch_path)  # validates everything before any motion
+        done = self._read_state(batch) if resume else set()
+        failed: dict[str, str] = {}
+        report = BatchReport(sorted(done), failed=failed)
+        self._write_state(batch, done, failed)
+        for ji, job in enumerate(batch.jobs):
+            snapshot: Pt | None = None
+            first_in_run = True
+            opts = JobOptions(origin_mode=job.spec.origin_mode)
+            current = (job.spec.origin_mode or job.doc.job.origin_mode) == "current_position"
+            for ci in range(job.spec.copies):
+                if (ji, ci) in done:
+                    continue
+                if job.spec.prompt is not None and not self.prompt(job.spec.prompt):
+                    report.aborted = True
+                    report.completed = sorted(done)
+                    self._write_state(batch, done, failed)
+                    return report
+                if current:
+                    if snapshot is None:
+                        snapshot = self.jobs.wpos()
+                        if snapshot is None:
+                            raise MachineFault("machine position is unknown")
+                    elif not first_in_run:
+                        self.jobs.go_to(snapshot)  # A9: back to the snapshot, wait for Idle
+                    opts = JobOptions(origin_mode="current", wpos=snapshot)
+                first_in_run = False
+                try:
+                    run = self.jobs.start(
+                        job.doc, job.assets, opts, confirm_safety=self.confirm_safety
+                    )
+                    wait_job(run.handle, self.jobs.controller)
+                except KerfError as exc:
+                    failed[f"{ji}:{ci}"] = str(exc)
+                    report.completed = sorted(done)
+                    self._write_state(batch, done, failed)
+                    raise
+                done.add((ji, ci))
+                failed.pop(f"{ji}:{ci}", None)
+                report.executed += 1
+                report.completed = sorted(done)
+                self._write_state(batch, done, failed)
+        return report

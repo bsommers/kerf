@@ -41,3 +41,34 @@ def test_unknown_subcommand_exits_two() -> None:
     assert r.returncode == 2
     assert "usage: kerf" in r.stderr
     assert "Traceback" not in r.stderr
+
+
+COMMANDS = [
+    "gcode", "preview", "check", "ports", "probe", "home", "unlock", "frame", "run", "batch",
+    "testgrid", "materials", "presets", "machines",
+]  # fmt: skip
+
+
+@pytest.mark.case("L-01")
+@pytest.mark.parametrize("cmd", COMMANDS)
+def test_every_subcommand_help_exits_zero(cmd: str) -> None:
+    r = _run(cmd, "--help")
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.startswith(f"usage: kerf {cmd}")
+    assert "Traceback" not in r.stderr
+
+
+@pytest.mark.case("L-01")
+def test_top_level_help_lists_every_command_and_global_option() -> None:
+    out = _run("--help").stdout
+    for cmd in COMMANDS:
+        assert cmd in out
+    for opt in ("--json", "--port", "--machine", "--units", "--quiet", "--verbose", "--no-color"):
+        assert opt in out
+
+
+@pytest.mark.case("L-01")
+def test_global_options_after_the_command_are_a_usage_error() -> None:
+    r = _run("ports", "--json")
+    assert r.returncode == 2
+    assert "Traceback" not in r.stderr
