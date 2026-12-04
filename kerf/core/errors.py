@@ -48,3 +48,40 @@ class ProjectSaveError(KerfError):
 
 class AssetError(KerfError, ValueError):
     """An asset (image) was rejected: wrong type, too large or undecodable."""
+
+
+class StreamerDesync(KerfError):  # noqa: N818 - name fixed by the plan
+    """An acknowledgement arrived with no line pending, or the stream is otherwise misaligned."""
+
+
+class CapabilityError(KerfError):
+    """The machine or its profile does not support the requested operation."""
+
+
+class BusyError(KerfError):
+    """The controller is not in a state that accepts this operation (running, not connected)."""
+
+
+class SafetyAckRequired(KerfError):  # noqa: N818 - name fixed by the plan
+    """A laser-firing operation was requested before the session safety acknowledgement."""
+
+
+class ConsoleBlockedError(KerfError):
+    """A console line was refused by the console filter. `.reason` says why."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(f"console line blocked: {reason}")
+
+
+class ConnectError(KerfError):
+    """The controller could not complete the connection handshake."""
+
+
+class GrblCommandError(KerfError):
+    """GRBL answered ``error:N`` to a command. `.code` is N."""
+
+    def __init__(self, code: int, text: str) -> None:
+        self.code = code
+        self.text = text
+        super().__init__(f"error:{code} {text}")

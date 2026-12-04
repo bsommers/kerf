@@ -285,7 +285,7 @@ class FakeGrbl:
             self._spindle_on = False
 
     def _soft_reset(self) -> None:
-        moving = bool(self._motion.segs)
+        moving = bool(self._motion.segs) and not self._held  # reset in a held state: no alarm
         self._stop_motion()
         self._out.clear()
         self._buf.clear()

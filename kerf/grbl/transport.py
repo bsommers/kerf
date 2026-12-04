@@ -36,6 +36,10 @@ class Transport(Protocol):
 
     def write(self, data: bytes) -> None: ...
 
+    def write_realtime(self, byte: bytes) -> None:
+        """Send one realtime byte without ever waiting on the line-write lock."""
+        ...
+
     def readline(self, timeout_s: float) -> str | None:
         """Return one line without its terminator, or None on timeout. Raises TransportClosed."""
         ...
