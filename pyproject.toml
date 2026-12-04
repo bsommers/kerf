@@ -32,6 +32,11 @@ dev = [
     "ruff>=0.5",
     "mypy>=1.10",
 ]
+# Site build only (not installed by default): uv sync --group docs ; uv run --group docs mkdocs serve
+docs = [
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+]
 
 [build-system]
 requires = ["hatchling>=1.24"]
@@ -48,7 +53,7 @@ minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = ["--strict-markers", "--strict-config", "-ra", "-p", "no:cacheprovider"]
-norecursedirs = ["fixtures", "support"]
+norecursedirs = [".*", "fixtures", "support", "__pycache__"]
 xfail_strict = true
 markers = [
     "smoke: <10 s import/CLI/golden checks",
