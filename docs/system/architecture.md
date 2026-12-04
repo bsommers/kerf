@@ -1,7 +1,7 @@
 # Architecture
 
 !!! info "Status: core library partly implemented (plan §3, §5, §10)"
-    Implemented: `kerf.core` (units, geometry, document, project file, config), `kerf.plan` (line, fill, raster, job, rotary, estimate), `kerf.grbl` (protocol, transport, simulator, streamer, controller), `kerf.registration` and `kerf.materials`. `kerf.gcode`, `kerf.importers` and `kerf.app` (with the CLI) too. Planned: `kerf.gui`, `kerf.vision`, packaging. See the [Roadmap](roadmap.md). The authority is [plan.md](../specs/001-kerf-laser-app/plan.md); §10 amendments override earlier text.
+    Implemented: `kerf.core` (units, geometry, document, project file, config), `kerf.plan` (line, fill, raster, job, rotary, estimate), `kerf.grbl` (protocol, transport, simulator, streamer, controller), `kerf.registration` and `kerf.materials`. `kerf.gcode`, `kerf.importers` and `kerf.app` (with the CLI) too. `kerf.gui` and `kerf.qtbridge` have the window shell, canvas and undo (Task 16). Planned: the rest of the GUI, `kerf.vision`, packaging. See the [Roadmap](roadmap.md). The authority is [plan.md](../specs/001-kerf-laser-app/plan.md); §10 amendments override earlier text.
 
 Kerf is a PySide6 desktop app and a `kerf` CLI over one pure, deterministic planner and emitter. Both front ends reach the same services, so a GUI job and a CLI job produce the same G-code bytes.
 
@@ -52,7 +52,7 @@ The plan's §3 diagram shows `kerf.core`, `kerf.plan` (with `kerf.gcode`), `kerf
 | `kerf.importers` | SVG, DXF, image import behind safe parsers | done (Task 19) |
 | `kerf.materials` | SQLite material/recipe database | done (Task 14) |
 | `kerf.app` | services, command registry, batch runner, workflows | done (Task 15) |
-| `kerf.gui`, `kerf.qtbridge` | the only packages allowed to import `PySide6` | planned (Tasks 16-23) |
+| `kerf.gui`, `kerf.qtbridge` | the only packages allowed to import `PySide6` | shell and canvas done (Task 16); Tasks 17-23 planned |
 
 ## Layering rule
 

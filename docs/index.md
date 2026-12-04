@@ -6,7 +6,7 @@ the R3 roller rotary, air assist and honeycomb table.
 
 !!! warning "Early development"
     Kerf is not ready for laser work yet: nothing has been tested on a real machine. Implemented today: the project scaffold and verification gate, the units and
-    geometry core, the document model and project file format, the GRBL message parser, serial transport and simulator, the line, fill, image and job planners with rotary scaling, the GRBL streamer and controller, registration fitting, machine profiles and presets, the material database, the G-code emitter with preflight and preview, SVG/DXF/image import, and the `kerf` command line with batch runs. Everything else in these docs is the **design**, and each page shows its status
+    geometry core, the document model and project file format, the GRBL message parser, serial transport and simulator, the line, fill, image and job planners with rotary scaling, the GRBL streamer and controller, registration fitting, machine profiles and presets, the material database, the G-code emitter with preflight and preview, SVG/DXF/image import, the `kerf` command line with batch runs, and the desktop window shell (`kerf-gui`: bed and fixture canvas in mm or inches, zoom and pan, undo/redo; drawing tools and machine control are not built yet). Everything else in these docs is the **design**, and each page shows its status
     at the top. See the [Roadmap](system/roadmap.md) for progress.
 
 ## Planned capabilities
