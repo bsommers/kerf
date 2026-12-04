@@ -1,0 +1,319 @@
+{
+  "seed_version": 1,
+  "materials": [
+    {
+      "name": "Basswood",
+      "category": "wood",
+      "thickness_mm": 3,
+      "notes": "Starting point only. Run a test grid before real work.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "cut",
+          "settings": {
+            "speed_mm_min": 120,
+            "power_max_pct": 100,
+            "power_min_pct": 0,
+            "passes": 6,
+            "air_assist": true
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": "Many slow passes; check for through-cut."
+        },
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 3000,
+            "power_max_pct": 60,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.1,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "Birch plywood",
+      "category": "wood",
+      "thickness_mm": 3,
+      "notes": "Glue layers cut slower than solid wood. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "cut",
+          "settings": {
+            "speed_mm_min": 90,
+            "power_max_pct": 100,
+            "power_min_pct": 0,
+            "passes": 8,
+            "air_assist": true
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": "Slow; watch for flare-ups."
+        },
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 3000,
+            "power_max_pct": 70,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.1,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "MDF",
+      "category": "wood",
+      "thickness_mm": 3,
+      "notes": "Heavy smoke; use air assist and ventilation. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "cut",
+          "settings": {
+            "speed_mm_min": 80,
+            "power_max_pct": 100,
+            "power_min_pct": 0,
+            "passes": 8,
+            "air_assist": true
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": "Slow; MDF chars heavily."
+        },
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 2500,
+            "power_max_pct": 60,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.1,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "Corrugated cardboard",
+      "category": "paper",
+      "thickness_mm": 3,
+      "notes": "Fire risk: stay present and use air assist. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "cut",
+          "settings": {
+            "speed_mm_min": 300,
+            "power_max_pct": 100,
+            "power_min_pct": 0,
+            "passes": 3,
+            "air_assist": true
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        },
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 4000,
+            "power_max_pct": 30,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.1,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "Kraft paper",
+      "category": "paper",
+      "thickness_mm": 0.2,
+      "notes": "Fire risk: stay present. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "cut",
+          "settings": {
+            "speed_mm_min": 600,
+            "power_max_pct": 60,
+            "power_min_pct": 0,
+            "passes": 2,
+            "air_assist": true
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        },
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 5000,
+            "power_max_pct": 20,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.1,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "Vegetable-tanned leather",
+      "category": "leather",
+      "thickness_mm": 2,
+      "notes": "Only vegetable-tanned; never chrome-tanned or PVC. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "cut",
+          "settings": {
+            "speed_mm_min": 150,
+            "power_max_pct": 100,
+            "power_min_pct": 0,
+            "passes": 5,
+            "air_assist": true
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": "Slow; leather smells strongly."
+        },
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 2500,
+            "power_max_pct": 50,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.1,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "Black cast acrylic",
+      "category": "acrylic",
+      "thickness_mm": 3,
+      "notes": "Engrave only: diode lasers cannot cut clear or most coloured acrylic (it passes the beam). Black cast marks well. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 2000,
+            "power_max_pct": 70,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.1,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "Anodized aluminium",
+      "category": "metal-coated",
+      "thickness_mm": 1,
+      "notes": "Engrave only: removes the dye layer of anodizing, does not cut metal. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 1500,
+            "power_max_pct": 100,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.08,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "Slate",
+      "category": "stone",
+      "thickness_mm": 5,
+      "notes": "Engrave only: use a low-dust, ventilated setup. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 1500,
+            "power_max_pct": 100,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.08,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "name": "Powder-coated tumbler",
+      "category": "metal-coated",
+      "thickness_mm": 0,
+      "notes": "Rotary engrave only: enable rotary and set the object diameter. Run a test grid.",
+      "recipes": [
+        {
+          "laser_profile": "atomstack-a5",
+          "operation": "fill",
+          "settings": {
+            "speed_mm_min": 2000,
+            "power_max_pct": 80,
+            "power_min_pct": 0,
+            "passes": 1,
+            "line_interval_mm": 0.1,
+            "overscan_mm": 2.5
+          },
+          "verified": false,
+          "source": "seed: starting point — run a test grid",
+          "notes": "Rotary: engrave only."
+        }
+      ]
+    }
+  ]
+}
