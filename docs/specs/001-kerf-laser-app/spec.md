@@ -14,7 +14,7 @@ implementation, tuned first for the owner's hardware:
 | ATOMSTACK R3 roller rotary (Y-axis, 4 heightening columns) | Rotary mode: Y-scale transform, homing off, circumference wrap |
 | ATOMSTACK air assist pump (10–30 L/min) | Per-layer air flag; control is manual or M8/M9, depending on wiring |
 | ATOMSTACK honeycomb table 380×284×22 mm | Fixture: usable area overlay + 22 mm height (refocus, camera setup profile) |
-| IPL 200–2000 nm safety glasses | Session safety acknowledgement before any laser fire |
+| IPL 200–2000 nm safety glasses | Session safety acknowledgement before any laser fire. Check their OD rating **at ~450 nm** before relying on them; the app does not certify eyewear |
 
 ## Why
 
@@ -47,7 +47,7 @@ batches. It must handle flat-bed and rotary setups.
 11. **Registration.** Capture 2 or more reference points on the workpiece, by jogging to them or clicking them in the camera view, and map
     the design onto them (translate, rigid or similarity). The fit residual is reported.
 12. **Batch.** A queue of jobs (project, copies, origin mode, and an operator prompt between jobs) that runs in the GUI
-    and from the CLI. Progress is saved after each job so the batch can resume at a job boundary.
+    and from the CLI. Progress is saved after each copy so the batch can resume at a copy boundary (never mid-burn).
 13. **Common workflows.** Start-job wizard (safety → focus → air → frame → run), material test grid
     (power × speed), line-interval test, rotary setup, camera setup, and cut-out-of-engraving
     (engrave, then cut).

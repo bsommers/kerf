@@ -1,0 +1,66 @@
+# Batch
+
+!!! info "Status: planned (Tasks 15, 23)"
+    Batch running is not implemented. The `.kerfbatch.toml` format below is the design from the data model and may still change before release.
+
+A batch runs several projects in sequence, with a number of copies each and an optional pause for you between copies. The same runner serves the Batch window (Task 23) and `kerf batch` (Task 15).
+
+## Batch file
+
+A batch file is plain TOML. Name it `something.kerfbatch.toml`.
+
+```toml
+schema_version = 1
+machine = "atomstack-a5"       # profile id
+port = "auto"                  # or an explicit port
+[[job]]
+project = "coasters.kerf"      # relative to the batch file's directory
+copies = 4
+origin_mode = "user_origin"    # optional override
+prompt = "Load blank coaster, then press Continue"
+```
+
+| Key | Meaning |
+|---|---|
+| `schema_version` | Currently `1` |
+| `machine` | Machine profile id |
+| `port` | `auto` or a specific port |
+| `[[job]]` | One table per job, run in order |
+| `project` | Path to a `.kerf` file. It must stay inside the batch file's directory (no `..`, no absolute paths) |
+| `copies` | How many times to run the job. Must be at least 1 |
+| `origin_mode` | Optional override of the project's origin mode |
+| `prompt` | Optional message shown before each copy. Leave it out for no pause |
+
+Kerf checks the whole file before any motion starts. A project path that escapes the directory, a missing project, an unknown schema version or `copies = 0` is rejected.
+
+## Running
+
+```bash
+kerf batch jobs.kerfbatch.toml --confirm-safety
+```
+
+The batch fires the laser, so `--confirm-safety` is required. Without it the command exits with status 2 and sends nothing.
+
+Before each copy, if a `prompt` is set, Kerf shows it and waits. In the GUI this is a modal dialog. The specification does not say how the command line presents it. Choosing to abort stops the batch at that boundary.
+
+A copy counts as done when the machine reports idle after the last line, not when the last line is sent.
+
+## Current-position mode
+
+If a job uses `current_position`, Kerf records the head position once at the start of that job. Before each copy after the first, it moves the head back to that spot and waits for idle. Place your next piece in the same position.
+
+## State and resume
+
+After each copy, Kerf writes `<batch>.state.json`, recording completed copies, any failures and a fingerprint (SHA-256) of the batch file.
+
+If a copy fails or you stop it, fix the cause and resume:
+
+```bash
+kerf batch jobs.kerfbatch.toml --confirm-safety --resume
+```
+
+- Resume runs only the remaining copies.
+- It **always restarts at a copy boundary, never in the middle of a burn.** A copy that was interrupted is run again from the beginning, so remove or replace that workpiece.
+- If you edited the batch file after the partial run, the fingerprint no longer matches and Kerf refuses to resume.
+
+A job error during a batch stops the batch; Kerf never skips ahead.

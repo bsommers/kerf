@@ -1,0 +1,87 @@
+site_name: Kerf
+site_description: GRBL laser engraving and cutting application — user and system documentation
+site_url: https://bsommers.github.io/kerf/
+repo_url: https://github.com/bsommers/kerf
+repo_name: bsommers/kerf
+edit_uri: edit/main/docs/
+docs_dir: docs
+strict: true
+
+exclude_docs: |
+  CHECKPOINT.md
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep orange
+      toggle: { icon: material/brightness-7, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep orange
+      toggle: { icon: material/brightness-4, name: Light mode }
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.tabbed: { alternate_style: true }
+  - pymdownx.tasklist: { custom_checkbox: true }
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - User guide:
+      - user/index.md
+      - Installation: user/installation.md
+      - Getting started: user/getting-started.md
+      - Concepts: user/concepts.md
+      - Machine setup: user/machine-setup.md
+      - Designing: user/designing.md
+      - Running jobs: user/running-jobs.md
+      - Camera & registration: user/camera-and-registration.md
+      - Rotary (R3): user/rotary.md
+      - Materials & presets: user/materials-and-presets.md
+      - Batch jobs: user/batch.md
+      - Command line: user/cli.md
+      - Safety: user/safety.md
+      - Troubleshooting: user/troubleshooting.md
+  - System:
+      - Architecture: system/architecture.md
+      - Job pipeline: system/job-pipeline.md
+      - G-code: system/gcode.md
+      - GRBL protocol: system/grbl-protocol.md
+      - Safety model: system/safety-model.md
+      - Data formats: system/data-formats.md
+      - Vision & registration: system/vision-and-registration.md
+      - Rotary math: system/rotary-math.md
+      - Testing: system/testing.md
+      - Contributing: system/contributing.md
+      - Roadmap: system/roadmap.md
+  - Spec 001:
+      - Spec: specs/001-kerf-laser-app/spec.md
+      - Plan: specs/001-kerf-laser-app/plan.md
+      - Research: specs/001-kerf-laser-app/research.md
+      - Data model: specs/001-kerf-laser-app/data-model.md
+      - Quickstart: specs/001-kerf-laser-app/quickstart.md
+      - HIL checklist: specs/001-kerf-laser-app/checklists/hil.md

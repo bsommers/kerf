@@ -287,7 +287,7 @@ A test (`test_surface_parity.py`) asserts that every command marked `surface ⊇
 | Test grid | Tools ▸ Material test | — | `kerf testgrid --powers 10:100:10 --speeds … -o grid.kerf` | no (generates) |
 | Rotary calibration | Tools ▸ Rotary setup | — | — (interactive, GUI only) | yes |
 | Camera calibrate/align | Tools ▸ Camera | — | — (interactive, GUI only) | yes (targets) |
-| Registration | Tools ▸ Registration | — | `kerf gcode … --register design.json` (points file) | no |
+| Registration | Tools ▸ Registration | — | `kerf gcode … --register points.json` | no |
 
 CLI commands that fire the laser **require `--confirm-safety`**; without it they exit 2 with a message.
 
@@ -307,7 +307,7 @@ CLI commands that fire the laser **require `--confirm-safety`**; without it they
    e. GRBL `$n=` writes happen only through `MachineService.write_setting()`, after the user confirms and after a `$$` backup file is written.
 5. **Layering.** No `PySide6` import outside `kerf.gui` and `kerf.qtbridge` (test enforced). The serial I/O thread never touches Qt objects; the GUI
    receives `ControllerEvent`s through a queued Qt signal bridge.
-6. **Responsiveness.** The UI thread never does serial I/O, file import > 1 MB, planning or emitting. These run in a `QThreadPool` worker and
+6. **Responsiveness.** The UI thread never does serial I/O, file import > 1 MB, planning or emitting. These run off the UI thread (in a `ProcessPoolExecutor`, per A14) and
    report progress; the UI is never stalled > 50 ms (perf test with an event-loop latency probe).
 7. **Robust loading.** Loaders validate size and structure before allocating. SVG parsing does not follow external references or entities. Zip
    members are whitelisted. Image pixel caps are enforced (data-model.md).
@@ -367,7 +367,7 @@ verify.sh**, run from checklist `checklists/hil.md`). Markers are registered in 
 | R-03 | raster | floyd/jarvis deterministic (golden), negative flag inverts | golden | unit |
 | R-04 | raster | DPI resample: 254 DPI over 10 mm → 100 lines; interval derived from DPI | count | unit |
 | R-05 | boundary | 1×1 image, all-white image (no burn moves → EMPTY_LAYER), rotated placement | as stated | unit |
-| R-06 | memory | 200×200 mm @ 254 DPI → generator; peak RSS < 500 MB | perf | perf |
+| R-06 | memory | 200×200 mm @ 254 DPI → generator; peak RSS < 400 MB (A12) | perf | perf |
 | J-01 | origin | absolute: no shift. user_origin + anchor `bl`/`mc`/`tr`: bounds anchor lands at (0,0) | exact | unit |
 | J-02 | origin | current_position needs `current_wpos`; missing → preflight `CURRENT_POS_UNKNOWN` | block | unit |
 | J-03 | registration | registration affine applied to all toolpaths; preview bounds follow | exact | unit |
@@ -692,13 +692,13 @@ After Task 18 the GUI is usable for flat-bed jobs. Tasks 20–23 add rotary, cam
 ```bash
 scripts/verify.sh --quick          # ruff + mypy + smoke + unit           → expect "smoke: N passed, unit: N passed", exit 0
 scripts/verify.sh                  # + integration, system, security, stress, torture, perf  → all tiers pass, exit 0
-scripts/verify.sh --tier perf      # PERF-01 < 2 s, R-06 < 500 MB, UI-04 < 50 ms, UI-06 p95 < 16 ms
+scripts/verify.sh --tier perf      # PERF-01 < 2 s, R-06 < 400 MB, UI-04 < 50 ms, UI-06 p95 < 16 ms
 python scripts/gen_golden.py       # no diff vs tests/golden (exit 0); CI runs this on 3 OSes
-kerf gcode tests/golden/rect_cut.kerf -o /datanapps/claude-tmp/rect.nc && diff /datanapps/claude-tmp/rect.nc tests/golden/rect_cut.nc
+kerf gcode tests/golden/rect_cut.kerf -o build/rect.nc && diff build/rect.nc tests/golden/rect_cut.nc
 ```
 
 Expected at the end of Task 24: **every matrix ID (§6 + §10) has a `case` marker and passes**; `verify.sh` prints `matrix: N/N covered`. The pytest count is higher because cases are parameterized; record the exact number in
-`docs/as-built.md` the first time it goes green. After that, any drop in the count fails `verify.sh`, which compares it with the `tests/.expected_count` floor.
+`docs/as-built.md` the first time it goes green. `--strict` coverage is switched on in `verify.sh` once Task 24 lands.
 The HIL checklist (Task 25) is signed off manually with measured numbers.
 
 ## 10. Review amendments (binding)
@@ -743,7 +743,7 @@ est remaining + 30 s → warn). The `go_to`, `frame` and `home` futures resolve 
 `$J=G90 G21 X.. Y.. F..` back to the snapshot and waits for Idle. Test **B-06**.
 
 **A10 — Rotary feed scaling (med).** `apply_job_transforms` sets each move's F to `F_surface · |Δcommanded| / |Δsurface|`, keeping
-true surface speed, and clamps it to `$111`/`$110` (warn `FEED_CLAMPED`). `est_seconds` is recomputed after the transforms.
+true surface speed, and clamps it to `$111`/`$110`; the clamp is reported by preflight as warn `FEED_CLAMPED` (A2 ownership). `est_seconds` is recomputed after the transforms.
 `RotarySettings.y_invert: bool = False` handles direction (scale stays positive). Tests **J-08**, **X-05**.
 
 **A11 — Rotary preview (med).** The preview uses `parse_gcode(lines, y_scale=…)`, which divides Y by `y_scale` to show surface coordinates. The canvas shows

@@ -1,7 +1,7 @@
 # Quickstart — Spec 001 (how to see it work at each milestone)
 
 ```bash
-cd ~/src/maker/laser-cutter
+git clone https://github.com/bsommers/kerf.git && cd kerf
 uv sync                                   # creates .venv (on disk, not /tmp)
 scripts/verify.sh --quick                 # gate
 ```
