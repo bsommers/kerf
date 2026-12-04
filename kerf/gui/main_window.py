@@ -1,0 +1,247 @@
+"""The main window: canvas in the middle, docks around it, menus bound to the command registry."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QUndoStack
+from PySide6.QtWidgets import (
+    QDockWidget,
+    QFileDialog,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QWidget,
+)
+
+from kerf.app.commands import REGISTRY
+from kerf.app.context import AppContext
+from kerf.app.services import DocumentService
+from kerf.core.assets import AssetStore
+from kerf.core.document import CutSettings, Document, Layer
+from kerf.core.errors import KerfError
+from kerf.core.project import load_project, save_project
+from kerf.core.units import Unit
+from kerf.gui.canvas import CanvasScene, CanvasWidget
+from kerf.gui.signals import GuiSignals
+from kerf.gui.undo import DocumentEditor
+
+DOCKS: tuple[tuple[str, str, Qt.DockWidgetArea], ...] = (
+    ("layers", "Layers", Qt.DockWidgetArea.RightDockWidgetArea),
+    ("properties", "Properties", Qt.DockWidgetArea.RightDockWidgetArea),
+    ("machine", "Machine", Qt.DockWidgetArea.LeftDockWidgetArea),
+    ("console", "Console", Qt.DockWidgetArea.BottomDockWidgetArea),
+    ("camera", "Camera", Qt.DockWidgetArea.LeftDockWidgetArea),
+)
+
+
+def new_document(name: str = "Untitled") -> Document:
+    now = datetime.now(UTC)
+    layer = Layer(
+        id="L1",
+        name="Layer 1",
+        color="#e03c3c",
+        mode="line",
+        settings=CutSettings(speed_mm_min=3000, power_max_pct=50),
+    )
+    return Document(id=uuid.uuid4(), name=name, layers=[layer], created_at=now, modified_at=now)
+
+
+class MainWindow(QMainWindow):
+    def __init__(
+        self,
+        ctx: AppContext,
+        doc: Document | None = None,
+        assets: AssetStore | None = None,
+    ) -> None:
+        super().__init__()
+        self.ctx = ctx
+        self.machine = ctx.machine_profile()
+        self.fixture = ctx.fixture(self.machine)
+        self.path: Path | None = None
+        self.service = DocumentService(doc or new_document(), assets)
+        self.editor = DocumentEditor(self.service, QUndoStack(self))
+        self.undo_stack = self.editor.stack
+        self.signals = GuiSignals(self.service, ctx.unit())
+        self.scene = CanvasScene(
+            self.machine, self.fixture, self.signals, self.service.assets, self.service.document
+        )
+        self.canvas = CanvasWidget(self.scene)
+        self.setCentralWidget(self.canvas)
+        self.docks: dict[str, QDockWidget] = {}
+        self._build_docks()
+        self._build_menus()
+        self.cursor_label = QLabel("")
+        self.unit_label = QLabel("")
+        self.statusBar().addPermanentWidget(self.cursor_label)
+        self.statusBar().addPermanentWidget(self.unit_label)
+        self.canvas.view.cursor_moved.connect(self._on_cursor)
+        self.signals.unit_changed.connect(self._on_unit)
+        self.signals.document_changed.connect(lambda _o, _n: self._refresh_layers())
+        self.undo_stack.cleanChanged.connect(self._on_clean_changed)
+        self._on_unit(self.signals.unit)
+        self._refresh_layers()
+        self._update_title()
+        self.resize(1280, 800)
+
+    # ------------------------------------------------------------------ docks
+    def _build_docks(self) -> None:
+        self.layer_list = QListWidget()
+        self.console_view = QPlainTextEdit()
+        self.console_view.setReadOnly(True)
+        contents: dict[str, QWidget] = {
+            "layers": self.layer_list,
+            "properties": QLabel("Select a shape to edit its properties."),
+            "machine": QLabel("Not connected."),
+            "console": self.console_view,
+            "camera": QLabel("Camera off."),
+        }
+        for key, title, area in DOCKS:
+            dock = QDockWidget(title, self)
+            dock.setObjectName(f"dock_{key}")
+            dock.setWidget(contents[key])
+            self.addDockWidget(area, dock)
+            self.docks[key] = dock
+
+    def _refresh_layers(self) -> None:
+        self.layer_list.clear()
+        for la in self.service.document.layers:
+            item = QListWidgetItem(f"{la.name}  ({la.mode})")
+            item.setForeground(Qt.GlobalColor.white)
+            item.setBackground(QListWidgetItem().background())
+            item.setData(Qt.ItemDataRole.UserRole, la.id)
+            item.setData(Qt.ItemDataRole.DecorationRole, la.color)
+            self.layer_list.addItem(item)
+
+    # ------------------------------------------------------------------ menus
+    def _bind(self, cid: str, slot: Callable[[], None]) -> QAction:
+        """An action for registry command ``cid`` (title and shortcut come from the registry)."""
+        cmd = REGISTRY[cid]
+        action = QAction(cmd.title, self)
+        action.setObjectName(f"action_{cid}")
+        if cmd.shortcut:
+            action.setShortcut(QKeySequence(cmd.shortcut))
+        action.triggered.connect(lambda _checked=False: slot())
+        self.addAction(action)
+        return action
+
+    def _build_menus(self) -> None:
+        file_menu = self.menuBar().addMenu("&File")
+        for cid, slot in (
+            ("project.new", self.new_project),
+            ("project.open", self.open_dialog),
+            ("project.save", self.save_dialog),
+        ):
+            file_menu.addAction(self._bind(cid, slot))
+        file_menu.addSeparator()
+        quit_action = QAction("Quit", self)
+        quit_action.setShortcut(QKeySequence.StandardKey.Quit)
+        quit_action.triggered.connect(self.close)
+        file_menu.addAction(quit_action)
+
+        edit_menu = self.menuBar().addMenu("&Edit")
+        self.undo_action = self.undo_stack.createUndoAction(self, "Undo")
+        self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
+        self.redo_action = self.undo_stack.createRedoAction(self, "Redo")
+        self.redo_action.setShortcut(QKeySequence.StandardKey.Redo)
+        edit_menu.addAction(self.undo_action)
+        edit_menu.addAction(self.redo_action)
+
+        view_menu = self.menuBar().addMenu("&View")
+        fit = QAction("Zoom to bed", self)
+        fit.triggered.connect(self.canvas.view.fit_bed)
+        view_menu.addAction(fit)
+        grid = QAction("Show grid", self, checkable=True)
+        grid.setChecked(True)
+        grid.toggled.connect(self.set_grid_visible)
+        view_menu.addAction(grid)
+        self.unit_actions: dict[Unit, QAction] = {}
+        group = QActionGroup(self)
+        for unit in Unit:
+            act = QAction(f"Units: {unit.value}", self, checkable=True)
+            act.setChecked(unit == self.signals.unit)
+            act.triggered.connect(lambda _c=False, u=unit: self.set_display_unit(u))
+            group.addAction(act)
+            view_menu.addAction(act)
+            self.unit_actions[unit] = act
+
+    # ------------------------------------------------------------------ view state
+    def set_grid_visible(self, visible: bool) -> None:
+        self.scene.show_grid = visible
+        self.scene.invalidate()
+
+    def set_display_unit(self, unit: Unit) -> None:
+        """Switch the display unit (rulers, grid, read-outs) and remember it; model untouched."""
+        prefs = self.ctx.prefs()
+        if prefs.display_unit != unit.value:
+            self.ctx.config.save_prefs(prefs.model_copy(update={"display_unit": unit.value}))
+        self.signals.set_unit(unit)
+
+    def _on_unit(self, unit: Unit) -> None:
+        self.unit_label.setText(f"Units: {unit.value}")
+        self.unit_actions[unit].setChecked(True)
+        self.cursor_label.setText(self.canvas.format_point(QPointF(0.0, 0.0)))
+
+    def _on_cursor(self, pt: QPointF) -> None:
+        self.cursor_label.setText(self.canvas.format_point(pt))
+
+    def _on_clean_changed(self, _clean: bool) -> None:
+        self._update_title()
+
+    def _update_title(self) -> None:
+        name = self.path.name if self.path else self.service.document.name
+        self.setWindowTitle(f"{name}[*] - Kerf")
+        self.setWindowModified(not self.undo_stack.isClean())
+
+    # ------------------------------------------------------------------ project files
+    def new_project(self) -> None:
+        self._load(new_document(), AssetStore(), None)
+
+    def open_project(self, path: Path) -> None:
+        doc, assets = load_project(Path(path))
+        self._load(doc, assets, Path(path))
+
+    def save_project_to(self, path: Path) -> None:
+        save_project(self.service.document, self.service.assets, Path(path))
+        self.path = Path(path)
+        self.undo_stack.setClean()
+        self._update_title()
+
+    def _load(self, doc: Document, assets: AssetStore, path: Path | None) -> None:
+        self.undo_stack.clear()
+        self.path = path
+        self.service.replace(doc, assets)
+        self.scene.assets = assets
+        self.scene.load(doc)
+        self.undo_stack.setClean()
+        self._update_title()
+
+    def open_dialog(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(self, "Open project", "", "Kerf projects (*.kerf)")
+        if name:
+            self._guard(lambda: self.open_project(Path(name)))
+
+    def save_dialog(self) -> None:
+        path = self.path
+        if path is None:
+            name, _ = QFileDialog.getSaveFileName(
+                self, "Save project", "", "Kerf projects (*.kerf)"
+            )
+            if not name:
+                return
+            path = Path(name if name.endswith(".kerf") else name + ".kerf")
+        target = path
+        self._guard(lambda: self.save_project_to(target))
+
+    def _guard(self, fn: Callable[[], None]) -> None:
+        try:
+            fn()
+        except KerfError as exc:
+            QMessageBox.warning(self, "Kerf", str(exc))

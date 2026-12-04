@@ -15,10 +15,11 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from types import MappingProxyType, TracebackType
 from typing import Any, Literal, Protocol
+from uuid import UUID
 
 from kerf.app.context import AppContext
 from kerf.core.assets import AssetStore
-from kerf.core.document import Document
+from kerf.core.document import Document, Layer, Shape
 from kerf.core.errors import (
     BusyError,
     CapabilityError,
@@ -472,3 +473,92 @@ class JobService:
         except BusyError as exc:
             raise MachineFault(str(exc)) from exc
         return rect, fut
+
+
+# ------------------------------------------------------------------- document editing
+
+
+class DocumentService:
+    """The current ``Document`` and its assets, with one change callback list; Qt-free.
+
+    ``Document`` is immutable, so every mutator builds a new value and returns the *previous*
+    one; handing that back to :meth:`replace` restores the model exactly (undo commands keep
+    before/after snapshots). Mutators validate the same invariants as the model (unique ids,
+    known layers) without re-validating every shape, which keeps edits fast on big documents.
+    """
+
+    def __init__(self, doc: Document, assets: AssetStore | None = None) -> None:
+        self._doc = doc
+        self.assets = assets if assets is not None else AssetStore()
+        self._subscribers: list[Callable[[Document, Document], None]] = []
+
+    @property
+    def document(self) -> Document:
+        return self._doc
+
+    def subscribe(self, fn: Callable[[Document, Document], None]) -> Callable[[], None]:
+        """Call ``fn(old, new)`` after every change; returns a function that unsubscribes."""
+        self._subscribers.append(fn)
+
+        def unsubscribe() -> None:
+            if fn in self._subscribers:
+                self._subscribers.remove(fn)
+
+        return unsubscribe
+
+    def _commit(self, new: Document) -> Document:
+        old = self._doc
+        self._doc = new
+        for fn in list(self._subscribers):
+            fn(old, new)
+        return old
+
+    def replace(self, doc: Document, assets: AssetStore | None = None) -> Document:
+        """Swap in ``doc`` wholesale (undo/redo, open); returns the previous document."""
+        if assets is not None:
+            self.assets = assets
+        return self._commit(doc)
+
+    def _check_shapes(self, shapes: Sequence[Shape], layers: Sequence[Layer] | None = None) -> None:
+        known = {la.id for la in (self._doc.layers if layers is None else layers)}
+        seen: set[UUID] = set()
+        for s in shapes:
+            if s.id in seen:
+                raise ValueError(f"duplicate shape id {s.id}")
+            seen.add(s.id)
+            if s.layer_id not in known:
+                raise ValueError(f"unknown layer {s.layer_id!r}")
+
+    def add_shapes(self, shapes: Iterable[Shape]) -> Document:
+        new = list(shapes)
+        self._check_shapes([*self._doc.shapes, *new])
+        return self._commit(self._doc.model_copy(update={"shapes": [*self._doc.shapes, *new]}))
+
+    def remove_shapes(self, ids: Iterable[UUID]) -> Document:
+        gone = set(ids)
+        missing = gone - {s.id for s in self._doc.shapes}
+        if missing:
+            raise KeyError(f"unknown shape ids: {sorted(str(m) for m in missing)}")
+        keep = [s for s in self._doc.shapes if s.id not in gone]
+        return self._commit(self._doc.model_copy(update={"shapes": keep}))
+
+    def update_shapes(self, shapes: Iterable[Shape]) -> Document:
+        """Replace existing shapes by id, keeping their z-order."""
+        by_id = {s.id: s for s in shapes}
+        missing = by_id.keys() - {s.id for s in self._doc.shapes}
+        if missing:
+            raise KeyError(f"unknown shape ids: {sorted(str(m) for m in missing)}")
+        out = [by_id.get(s.id, s) for s in self._doc.shapes]
+        self._check_shapes(out)
+        return self._commit(self._doc.model_copy(update={"shapes": out}))
+
+    def update_shape(self, shape: Shape) -> Document:
+        return self.update_shapes([shape])
+
+    def set_layers(self, layers: Iterable[Layer]) -> Document:
+        new = list(layers)
+        ids = [la.id for la in new]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate layer id")
+        self._check_shapes(self._doc.shapes, new)
+        return self._commit(self._doc.model_copy(update={"layers": new}))

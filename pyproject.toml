@@ -29,6 +29,7 @@ dependencies = [
 
 [project.scripts]
 kerf = "kerf.cli:main"
+kerf-gui = "kerf.gui.app:main"
 
 [dependency-groups]
 dev = [
