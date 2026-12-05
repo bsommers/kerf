@@ -657,9 +657,23 @@ serial permission (`dialout` group); on Windows, the CH340 driver; on macOS, cam
       registration on a placed coaster; R3 calibration ±0.5 mm on a can; 3-copy batch with prompts
 - [ ] Turn verified facts into profile `verified=true` and research.md updates (as-built)
 
+### Task 26: Headless job server (A28)  `[P]` with Task 18 (needs Task 15)
+**Files:** `kerf/server/{__init__,protocol,queue,server,client}.py`, `kerf/app/commands.py` (the `server` command), `tests/integration/test_server.py`,
+`tests/security/test_server_hostile.py`, `tests/torture/test_server_faults.py`
+**Produces:** the A28 contracts: `kerf server run|status|queue|submit|check|cancel|confirm|stop`, a newline-delimited JSON protocol over a Unix
+socket and loopback TCP, a persistent job queue, and a burn that starts only after a local operator confirms through `JobService.start`
+- [ ] Tests SV-01..SV-12
+- [ ] `scripts/verify.sh --only server`
+
+### Task 27: Linux installer and systemd user unit (A29)  `[P]` with Task 26
+**Files:** `scripts/install.sh`, `packaging/linux/{kerf-server.service,kerf.desktop,60-kerf-laser.rules}`, `tests/system/test_installer.py`, `docs/user/installation.md`
+**Produces:** the A29 installer: per-user or prefix install of `kerf`, `kerf-gui` and the server unit, with `--dry-run` and `--uninstall`
+- [ ] Tests IN-01..IN-06
+- [ ] `scripts/verify.sh --only installer`
+
 **Dependency graph (amended, A16):** 1 → {2, 3}; 3 → {4, 10}; 4 (now also owns `MachineProfile`/`Fixture`/`RotarySettings` models) → {5, 13, 14};
 3 → 8b (`registration/fit.py` core, K-01..K-03); 5 → {6, 7, 19}; {6, 7, 8b, 10} → 8 → 9; 10 → 11 → 12; {9, 12, 13, 14} → 15 → 16 → 17 → 18;
-{18, 8} → 20; {16, 13} → 21 (owns `CameraCalibration` persistence); {18, 21} → 22 (GUI dialog only); {15, 18} → 23; 23 → 24 → 25.
+{18, 8} → 20; {16, 13} → 21 (owns `CameraCalibration` persistence); {18, 21} → 22 (GUI dialog only); {15, 18} → 23; 23 → 24 → 25; 15 → 26 → 27 (A28, A29).
 Task 13 uses `tests/fixtures/a5-probe.sample.json` until the owner's Task 2 probe lands; it never blocks on hardware. No task depends on a later-numbered task.
 
 **Milestones the owner can see:** after Task 9, `kerf gcode` works (files can be burned with another sender). After Task 15, `kerf run` burns from the CLI.
@@ -824,3 +838,51 @@ one level. Library commands take their action as the first positional argument (
   (Ctrl-C after the safe-stop sequence). L-03 now expects exit **3**, not 2.
 - **Output:** results go to stdout and diagnostics to stderr. An error is one line `kerf: error: …` with no traceback unless `-vv`. `--json` emits one
   JSON document per command. `--port` and `--machine` are global because every machine-facing command shares them.
+
+**A28 — Headless job server (owner directive, 2026-12-04).** A long-running `kerf server run` lets other programs and machines (through an SSH
+tunnel) submit and check jobs. Decisions: it listens **only** on a user-owned Unix socket and on loopback TCP; clients may submit, check, preview
+and queue, but **a burn starts only after a local operator confirms** on the machine.
+- **Listeners.** Unix socket `$XDG_RUNTIME_DIR/kerf/server.sock` (fallback: the data dir), directory 0700, socket 0600. TCP on `127.0.0.1`/`::1`
+  only (default port 47823, `--port 0` disables). A non-loopback `--bind` is refused (exit 2). TCP clients must send `auth` first with the token
+  from `<runtime>/kerf/server.token` (0600, random 32 bytes, rewritten each start, compared in constant time).
+- **Protocol.** One JSON object per line, UTF-8, ≤ 16 MiB per line (projects travel base64 inside it). Request `{"id", "method", "params"}`;
+  reply `{"id", "ok": true, "result"}` or `{"id", "ok": false, "error": {"code", "message"}}`. Error codes reuse the CLI exit meanings
+  (`usage`, `runtime`, `safety`, `machine`). Methods: `auth`, `status`, `queue`, `submit {project_b64, name, options}`, `check {job}`,
+  `preview {job, px_per_mm}`, `gcode {job}`, `cancel {job}`, `hold`, `stop`, and `confirm {job, safety: {eyewear, air_assist, fire_watch}}`.
+- **Who may confirm.** `confirm` is accepted only on the Unix socket and only from a peer with the server's own uid (`SO_PEERCRED`;
+  on platforms without it, `confirm` is refused). TCP clients get `safety` for `confirm`. `kerf server confirm JOB` on the machine sends it after asking the
+  three safety questions on the terminal (`--yes` is not offered). The GUI can confirm the same way later. `stop` and `hold` are accepted from any
+  authenticated client: stopping is always safe and goes through the A5 safe-stop sequence.
+- **Running.** A confirmed job runs through `JobService.start` with the ack set from that confirmation (the only start path). Preflight `block`
+  issues refuse it. One job runs at a time; the queue is FIFO and never auto-starts the next job. Every job needs its own confirm.
+  A confirmation expires after 120 s if the machine is busy, and is cleared on any alarm or disconnect.
+- **Limits.** ≤ 32 queued jobs, ≤ 64 MiB stored per job, ≤ 16 concurrent clients, 30 s idle timeout per connection, ≤ 8 unauthenticated
+  connections. Submitted projects are parsed with the normal loaders (schema-validated); they are untrusted input.
+- **State.** Queue in `<data>/server/queue/<job-id>/` (`project.kerf`, `job.json`), written atomically; on restart the queue loads and
+  every confirmation is cleared. A job that was running when the server died is marked `interrupted`, never resumed automatically.
+- **Shutdown.** SIGTERM/SIGINT: refuse new requests, safe-stop a running job (`!`, wait for Hold, `^X`), close the port, remove the socket and token.
+- **Logs.** stderr (journald under systemd): requests with method and job id, never project contents or the token.
+New cases: **SV-01** submit → queue → check → confirm → runs on FakeGrbl to Idle; **SV-02** TCP `confirm` refused (`safety`), no motion;
+**SV-03** TCP without/with wrong token refused, constant-time compare; **SV-04** non-loopback bind refused; **SV-05** socket and token file
+modes 0600, dir 0700; **SV-06** oversized line, invalid JSON, unknown method, hostile project (path tricks, schema 2) → error reply,
+server keeps running; **SV-07** queue limit and client limit; **SV-08** preflight block → `confirm` returns `safety`, no motion;
+**SV-09** `stop` from TCP during a run → safe-stop sequence, laser off last; **SV-10** SIGTERM during a run → safe stop, socket and
+token removed; **SV-11** restart with a queued and a confirmed job → both queued, confirmation cleared, running job marked `interrupted`;
+**SV-12** client disconnect mid-run does not stop or orphan the job; status reflects progress.
+
+**A29 — Linux installer and systemd user unit (owner directive, 2026-12-04).** `scripts/install.sh` (POSIX shell + bash, shellcheck-clean):
+- **Modes.** Default per-user: `uv tool install` of the checkout (or `pipx` if uv is missing) into `~/.local`, desktop entry in
+  `~/.local/share/applications/kerf.desktop`, the user unit in `~/.config/systemd/user/kerf-server.service`. `--prefix DIR` installs a
+  venv under `DIR/lib/kerf` with wrappers in `DIR/bin` (root needed only if DIR needs it). `--no-service`, `--no-desktop`.
+- **Serial access.** `--udev` (needs root, asks first) installs `60-kerf-laser.rules`: CH340 `1a86:7523` and CP210x `10c4:ea60` get
+  `GROUP="dialout", MODE="0660"` and a `/dev/kerf-laser` symlink. Without it the script only prints the `usermod -aG dialout` hint.
+- **The unit.** `systemctl --user` unit running `kerf server run`; `Restart=on-failure`; hardening: `NoNewPrivileges=yes`,
+  `ProtectSystem=strict`, `ProtectHome=read-only` with `ReadWritePaths=%h/.config/kerf %h/.local/share/kerf %t/kerf`, `PrivateTmp=yes`,
+  `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`, `IPAddressAllow=localhost`, `IPAddressDeny=any`, `DevicePolicy=closed` with
+  `DeviceAllow=char-ttyUSB rw` and `char-ttyACM rw`, `LockPersonality=yes`. `MemoryDenyWriteExecute` is not set, because some binary wheels need writable executable memory. The installer enables it only with `--enable-service`; it never starts the laser.
+- **Behaviour.** Idempotent; `--dry-run` prints every action and changes nothing; `--uninstall` removes exactly what it installed (manifest in
+  `~/.local/share/kerf/install-manifest.txt`) and leaves user data. No network fetches except the package install itself; no `curl | sh`.
+New cases: **IN-01** `--dry-run` into a temp HOME changes nothing; **IN-02** install into a temp HOME/prefix creates the wrappers, desktop
+entry, unit and manifest; `kerf --version` runs from the wrapper; **IN-03** re-run is idempotent; **IN-04** `--uninstall` removes exactly the
+manifest, keeps user data; **IN-05** unit file passes `systemd-analyze verify` (skipped when unavailable) and contains the hardening keys;
+**IN-06** shellcheck clean (skipped when unavailable); `--udev` without root refuses before writing.
