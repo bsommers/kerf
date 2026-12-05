@@ -45,6 +45,7 @@ Options always come before positional arguments. Commands are one level deep. Li
 | `materials [--category C] [--laser ID] [--overwrite] list \| show ID \| export FILE \| import FILE` | Material library | no |
 | `presets list \| show NAME \| export FILE \| import FILE` | Layer presets | no |
 | `machines list \| show ID \| export ID FILE \| import FILE` | Machine profiles | no |
+| `server [--bind ADDR] [--tcp-port N] [--tcp] [--token-file FILE] [--name NAME] run \| status \| queue \| submit PROJECT \| check JOB \| cancel JOB \| confirm JOB \| stop` | Headless job server ([Job server](server.md)) | only after `confirm` at the machine |
 
 Commands that fire the laser refuse to run without `--confirm-safety` (exit 3). Read [Safety](safety.md) first.
 

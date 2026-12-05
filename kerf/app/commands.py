@@ -589,6 +589,159 @@ def _machines(ctx: AppContext, p: LibraryParams) -> Result:
 # ---------------------------------------------------------------- GUI-only / registration
 
 
+# ---------------------------------------------------------------------- job server (A28)
+
+
+class ServerParams(Params):
+    action: str
+    args: list[str] = []
+    bind: str = "127.0.0.1"
+    tcp_port: int = 47823
+    tcp: bool = False
+    token_file: Path | None = None
+    name: str | None = None
+    origin: str | None = None
+    anchor: str | None = None
+
+
+SERVER_QUESTIONS = (
+    ("eyewear", "Are you wearing laser safety eyewear rated for this laser's wavelength?"),
+    ("air_assist", "Is air assist on and working?"),
+    ("fire_watch", "Will you stay at the machine and watch for fire until the job ends?"),
+)
+
+
+def _ask_safety() -> dict[str, bool]:
+    """Ask the three A28 questions on the terminal; anything but ``yes`` refuses (exit 3)."""
+    if not sys.stdin.isatty():
+        raise SafetyAckRequired(
+            "confirm asks three safety questions on a terminal; no terminal, nothing confirmed"
+        )
+    answers: dict[str, bool] = {}
+    for key, question in SERVER_QUESTIONS:
+        print(f"{question} [yes/no]: ", end="", file=sys.stderr, flush=True)
+        try:
+            reply = input().strip().lower()
+        except EOFError:
+            reply = ""
+        if reply != "yes":
+            raise SafetyAckRequired("not confirmed: every safety question needs the answer yes")
+        answers[key] = True
+    return answers
+
+
+def _server_jobs_text(jobs: list[dict[str, Any]]) -> str:
+    rows = [
+        f"{j['id']}\t{j['state']}\t{j['name']}" + (f"\t{j['reason']}" if j.get("reason") else "")
+        for j in jobs
+    ]
+    return "\n".join(rows) or "no jobs"
+
+
+def _server_run(ctx: AppContext, p: ServerParams) -> Result:
+    import logging
+
+    from kerf.server import server as ss
+
+    if not 0 <= p.tcp_port <= 65535:
+        raise UsageError("--tcp-port must be between 0 and 65535")
+    opts = ss.ServerOptions(
+        bind=ss.check_bind(p.bind), tcp_port=None if p.tcp_port == 0 else p.tcp_port
+    )
+    if not ctx.options.quiet:
+        logging.getLogger("kerf.server").setLevel(logging.INFO)
+    server = ss.Server(ctx, opts).start()
+    ss.run_until_signal(server)
+    return Result({"ok": True}, "server stopped")
+
+
+def _server(ctx: AppContext, p: ServerParams) -> Result:
+    import base64
+
+    from kerf.server import client as sc
+    from kerf.server.protocol import MAX_LINE
+
+    def arity(n: int) -> list[str]:
+        if len(p.args) != n:
+            raise UsageError(f"server {p.action} takes {n} argument(s), got {len(p.args)}")
+        return p.args
+
+    if p.action == "run":
+        arity(0)
+        return _server_run(ctx, p)
+
+    def conn() -> sc.ServerClient:
+        return sc.connect(ctx, tcp=p.tcp, port=p.tcp_port, token_file=p.token_file)
+
+    if p.action == "status":
+        arity(0)
+        with conn() as c:
+            st = c.call("status")
+        m, run = st["machine"], st.get("running")
+        lines = [f"machine: {m['state']}" + (f" ({m['status']})" if m.get("status") else "")]
+        if run:
+            total = run.get("total") or run.get("lines")
+            lines.append(f"running: {run['job']} {run['name']} ({run['acked']}/{total} lines)")
+        else:
+            lines.append("running: nothing")
+        lines.append(f"waiting: {st['waiting']} job(s); confirmed: {len(st['confirmed'])}")
+        return Result(st, "\n".join(lines), informational=False)
+    if p.action == "queue":
+        arity(0)
+        with conn() as c:
+            q = c.call("queue")
+        return Result(q, _server_jobs_text(q["jobs"]), informational=False)
+    if p.action == "submit":
+        (raw,) = arity(1)
+        path = Path(raw)
+        limit = (MAX_LINE - 64 * 1024) // 4 * 3
+        try:
+            size = path.stat().st_size
+            if size > limit:
+                raise KerfError(f"{path.name} is too large to submit ({size} bytes)")
+            data = path.read_bytes()
+        except OSError as exc:
+            raise KerfError(f"cannot read {path.name}: {exc.strerror}") from exc
+        options = {k: v for k, v in (("origin", p.origin), ("anchor", p.anchor)) if v}
+        with conn() as c:
+            res = c.call(
+                "submit",
+                project_b64=base64.b64encode(data).decode("ascii"),
+                name=p.name or path.stem,
+                options=options,
+            )
+        return Result(res, f"queued job {res['job']}", informational=False)
+    if p.action == "check":
+        (job,) = arity(1)
+        with conn() as c:
+            res = c.call("check", job=job)
+        text = [f"{r['severity'].upper()} {r['code']}: {r['message']}" for r in res["issues"]]
+        text += [f"WARN {w['code']}: {w['message']}" for w in res["planner_warnings"]]
+        text.append("preflight: ok" if res["ok"] else "preflight: BLOCKED")
+        return Result(res, "\n".join(text), 0 if res["ok"] else 3, informational=False)
+    if p.action == "cancel":
+        (job,) = arity(1)
+        with conn() as c:
+            res = c.call("cancel", job=job)
+        return Result(res, f"job {job}: {res['state']}")
+    if p.action == "confirm":
+        (job,) = arity(1)
+        if p.tcp:
+            raise UsageError("confirm works only on the machine's Unix socket (drop --tcp)")
+        answers = _ask_safety()
+        with conn() as c:
+            res = c.call("confirm", job=job, safety=answers)
+        if res["state"] == "running":
+            return Result(res, f"job {job} started; stay at the machine")
+        return Result(res, f"job {job} confirmed; it starts when the running job ends")
+    if p.action == "stop":
+        arity(0)
+        with conn() as c:
+            res = c.call("stop")
+        return Result(res, "safe stop sent" if res["stopping"] else "nothing was running")
+    raise UsageError(f"unknown server action {p.action!r}")
+
+
 def _gui_only(_ctx: AppContext, _p: Any) -> Result:
     raise KerfError("this command is GUI-only")
 
@@ -628,6 +781,7 @@ register("materials", "Materials", LibraryParams, _materials, shortcut="Ctrl+M",
 register("presets", "Presets", LibraryParams, _presets, cli="presets")
 register("machines", "Machine profiles", LibraryParams, _machines, cli="machines")
 register("testgrid", "Material test grid", GridParams, _testgrid, cli="testgrid")
+register("server", "Job server", ServerParams, _server, cli="server", fires_laser=True)
 register("rotary.setup", "Rotary setup", NoParams, _gui_only, fires_laser=True)
 register("camera.calibrate", "Camera calibrate/align", NoParams, _gui_only, fires_laser=True)
 register("registration", "Registration", RegistrationParams, _registration,

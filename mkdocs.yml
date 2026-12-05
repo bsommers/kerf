@@ -62,6 +62,7 @@ nav:
       - Rotary (R3): user/rotary.md
       - Materials & presets: user/materials-and-presets.md
       - Batch jobs: user/batch.md
+      - Job server: user/server.md
       - Command line: user/cli.md
       - Safety: user/safety.md
       - Troubleshooting: user/troubleshooting.md

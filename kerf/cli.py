@@ -39,6 +39,7 @@ EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_SAFETY, EXIT_MACHINE, EXIT_INTERRUPTED = 0
 _PROG = "kerf"
 _ORIGINS = ["absolute", "user", "current"]
 _ANCHORS = ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]
+_SERVER_ACTIONS = "run|status|queue|submit|check|cancel|confirm|stop"
 _SAFETY = (
     "required for commands that fire the laser; without it the command exits 3 and sends nothing"
 )
@@ -121,6 +122,43 @@ def _bindings() -> dict[str, Binding]:
         p.add_argument("--gap", metavar="SIZE", default="3", help="gap between squares")
         p.add_argument("-o", "--output", type=Path, metavar="FILE", required=True)
 
+    def server_cfg(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--bind",
+            default="127.0.0.1",
+            metavar="ADDR",
+            help="run: loopback address for TCP (127.0.0.1 or ::1)",
+        )
+        p.add_argument(
+            "--tcp-port",
+            type=int,
+            default=47823,
+            metavar="N",
+            help="TCP port to listen on or connect to (default 47823; 0 disables)",
+        )
+        p.add_argument(
+            "--tcp",
+            action="store_true",
+            help="connect over loopback TCP with the token, not the Unix socket",
+        )
+        p.add_argument(
+            "--token-file",
+            type=Path,
+            metavar="FILE",
+            help="token for --tcp (default: the server's token file)",
+        )
+        p.add_argument("--name", metavar="NAME", help="submit: job name (default: file name)")
+        _origin(p)
+        p.add_argument(
+            "action", choices=_SERVER_ACTIONS.split("|"), metavar=f"{{{_SERVER_ACTIONS}}}"
+        )
+        p.add_argument(
+            "args",
+            nargs="*",
+            metavar="ARG",
+            help="PROJECT for submit; JOB for check, cancel and confirm",
+        )
+
     def ns_dict(ns: argparse.Namespace, *names: str) -> dict[str, Any]:
         return {n: getattr(ns, n) for n in names}
 
@@ -160,6 +198,8 @@ def _bindings() -> dict[str, Binding]:
                        simple("job.run", "project", "confirm_safety", "origin", "anchor")),
         "batch": Binding("batch.run", "run a batch file", batch_cfg,
                          simple("batch.run", "batchfile", "confirm_safety", "resume")),
+        "server": Binding("server", "headless job server: " + _SERVER_ACTIONS, server_cfg,
+                          lib("server")),
         "testgrid": Binding("testgrid", "generate a material test grid", grid_cfg,
                             simple("testgrid", "output", "powers", "speeds", "cell", "gap")),
         "materials": Binding("materials", "material library: list|show|export|import",

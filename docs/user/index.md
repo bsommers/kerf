@@ -15,6 +15,7 @@
 | [Rotary](rotary.md) | R3 roller setup and calibration |
 | [Materials and presets](materials-and-presets.md) | Recipes, presets, test grid |
 | [Batch](batch.md) | Batch files, prompts, resume |
+| [Job server](server.md) | `kerf server`: queue jobs from other programs; a burn needs a confirm at the machine |
 | [Command line](cli.md) | Planned `kerf` commands |
 | [Safety](safety.md) | Eye protection, fire, what the software does and does not do |
 | [Troubleshooting](troubleshooting.md) | GRBL alarms and errors, serial problems, preflight messages |

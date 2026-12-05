@@ -34,6 +34,7 @@ TABLE: list[tuple[str, str | None, str | None, bool]] = [
     ("presets", None, "presets", False),
     ("machines", None, "machines", False),
     ("testgrid", None, "testgrid", False),
+    ("server", None, "server", True),  # A28: starts a burn only after a local confirm
     ("rotary.setup", None, None, True),
     ("camera.calibrate", None, None, True),
     ("registration", None, "gcode", False),
@@ -88,9 +89,9 @@ def test_registry_has_no_unlisted_commands_and_ids_match_keys() -> None:
 
 
 @pytest.mark.case("L-06")
-def test_laser_firing_cli_commands_are_exactly_run_frame_batch() -> None:
+def test_laser_firing_cli_commands_are_exactly_run_frame_batch_server() -> None:
     firing = {c.cli for c in REGISTRY.values() if c.fires_laser and "cli" in c.surfaces}
-    assert firing == {"run", "frame", "batch"}
+    assert firing == {"run", "frame", "batch", "server"}
 
 
 @pytest.mark.case("L-06")

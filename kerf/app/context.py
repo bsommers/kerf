@@ -19,6 +19,7 @@ from kerf.vision.source import CameraSource, open_camera
 
 ENV_CONFIG_DIR = "KERF_CONFIG_DIR"
 ENV_DATA_DIR = "KERF_DATA_DIR"
+ENV_RUNTIME_DIR = "KERF_RUNTIME_DIR"
 
 
 @dataclass
@@ -42,16 +43,20 @@ class AppContext:
     list_ports: Callable[[], list[PortInfo]] = list_ports
     open_camera: Callable[[str], CameraSource] = open_camera
     options: GlobalOptions = field(default_factory=GlobalOptions)
+    runtime_dir: Path | None = None  # replaces $XDG_RUNTIME_DIR for the job server (A28)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> AppContext:
-        """Build from ``KERF_CONFIG_DIR`` / ``KERF_DATA_DIR``; unset means the platform default."""
+        """Build from ``KERF_CONFIG_DIR`` / ``KERF_DATA_DIR`` / ``KERF_RUNTIME_DIR``; unset means
+        the platform default."""
         e = os.environ if env is None else env
         cfg = e.get(ENV_CONFIG_DIR)
         data = e.get(ENV_DATA_DIR)
+        run = e.get(ENV_RUNTIME_DIR)
         return cls(
             config=ConfigStore(Path(cfg) if cfg else None),
             data_dir=Path(data) if data else Path(user_data_dir("kerf")),
+            runtime_dir=Path(run) if run else None,
         )
 
     @property

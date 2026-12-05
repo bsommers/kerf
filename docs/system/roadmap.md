@@ -1,6 +1,6 @@
 # Roadmap
 
-!!! info "Status: Tasks 1, 3-17, 8b, 19 and 21 done; Task 2 needs hardware; Tasks 18, 20 and 22-25 planned"
+!!! info "Status: Tasks 1, 3-17, 8b, 19, 21 and 26 done; Task 2 needs hardware; Tasks 18, 20, 22-25 and 27 planned"
     Source: plan §7 and the amended dependency graph (A16). Task 8b is numbered after 8 but is a prerequisite of Task 8 (A16).
 
 ## Tasks
@@ -33,6 +33,7 @@
 | 23 | Batch window and workflow polish | 15, 18 | planned |
 | 24 | Packaging and CI on 3 OSes | 23 | planned |
 | 25 | Hardware-in-the-loop acceptance (owner, real A5) | 24 | planned |
+| 26 | Headless job server (`kerf server`, A28) | 15 | done |
 
 ## Dependency graph
 
@@ -74,6 +75,7 @@ flowchart LR
     T18 --> T23
     T23 --> T24[24 packaging/CI]
     T24 --> T25[25 HIL]
+    T15 --> T26[26 job server]
 ```
 
 ## Notes
