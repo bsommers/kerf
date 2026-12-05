@@ -33,7 +33,7 @@ These are design goals from the specification, with the amount of testing still 
 
 - **M4 dynamic power.** The beam goes to zero power when the head stops, so a stall, hold or USB drop does not leave a stationary beam. `M3` constant power is opt-in per layer, with a warning and a confirmation. On a feed hold with an `M3` layer, Kerf sends spindle stop.
 - **Programs start and end with `M5 S0`.**
-- **Preflight blocks.** No laser-firing command is sent while preflight has blocking issues or the session safety acknowledgement is missing. See [Running jobs](running-jobs.md#preflight).
+- **Preflight blocks.** No laser-firing command is sent while preflight has blocking issues or the session safety acknowledgement is missing. The acknowledgement covers one job: it switches off when the job ends (finished, stopped or failed) and when the laser disconnects, so the next burn, test fire or laser command in the console asks again. Framing before a job does not use it up. See [Running jobs](running-jobs.md#preflight).
 - **Console filter.** The console refuses commands that could fire the laser unless safety is acknowledged and the machine is ready, and it refuses settings writes.
 - **Pointer limits.** Fire pointer is hold-to-fire, capped at about 1 % power and 10 s by default, with an automatic off.
 - **Safe stop.** Stop, disconnect, app exit and an internal error all lead to the laser being turned off. Stop does not wait on the interface.

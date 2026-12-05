@@ -196,6 +196,7 @@ def test_exception_in_on_event_is_logged_and_swallowed(
     assert r.ctl.state is S.READY
     assert any("on_event" in rec.getMessage() for rec in caplog.records)
     assert r.rec.of(JobFinished)  # events after the failures were still delivered
+    r.ctl.set_safety_ack(True)  # each job uses the ack up
     assert r.ctl.run_job(lines(5), None).wait(5)
 
 
@@ -214,6 +215,7 @@ def test_reset_during_run_aborts_job_and_clears_streamer(make_rig: Callable[...,
     assert fin[0].ok is False
     assert "reset" in fin[0].reason
     assert wait_until(lambda: r.ctl.state is S.READY, 3.0)
+    r.ctl.set_safety_ack(True)  # each job uses the ack up
     h2 = r.ctl.run_job(lines(60), None)  # a misaligned streamer would stall or desync here
     assert h2.wait(10)
     assert h2.ok is True

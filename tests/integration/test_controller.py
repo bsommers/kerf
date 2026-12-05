@@ -325,6 +325,8 @@ def test_pause_resume_stop_sequence(make_rig: Callable[..., Rig]) -> None:
         "nothing sent before banner"
     )
     # controller is usable again afterwards
+    assert r.ctl.safety_ack is False  # the stopped job used the ack up
+    r.ctl.set_safety_ack(True)
     h2 = r.ctl.run_job(["G1 X1 F600"], 1)
     assert h2.wait(10)
 
@@ -373,6 +375,7 @@ def test_alarm_mid_job_then_unlock(make_rig: Callable[..., Rig]) -> None:
     time.sleep(0.1)
     assert r.fake.log.count("RT:RESUME") == n_resume
     assert r.ctl.state is S.ALARM
+    r.ctl.set_safety_ack(True)  # the alarmed job used the ack up; give it to reach the busy check
     with pytest.raises(BusyError):
         r.ctl.run_job(["G0 X1"], 1)
     r.ctl.unlock().result(5)
@@ -836,3 +839,43 @@ def test_run_job_requires_ack_and_sends_nothing(make_rig: Callable[..., Rig]) ->
     r.ctl.set_safety_ack(False)
     with pytest.raises(SafetyAckRequired):
         r.ctl.run_job(["G1 X2 F600"], 1)
+
+
+@pytest.mark.case("C-13")
+def test_each_job_uses_up_the_ack(make_rig: Callable[..., Rig]) -> None:
+    r = make_rig(prof=profile()).start()
+    seen: list[bool] = []
+
+    def spy(ev: Any) -> None:
+        if isinstance(ev, JobFinished):
+            seen.append(r.ctl.safety_ack)
+        r.rec(ev)
+
+    r.ctl._on_event = spy  # see the ack at the moment JobFinished is delivered
+    assert r.ctl.run_job(["G1 X1 F600"], 1).wait(10)  # finished normally
+    assert r.ctl.safety_ack is False
+    assert seen == [False]  # already off when JobFinished is delivered
+    with pytest.raises(SafetyAckRequired):
+        r.ctl.run_job(["G1 X2 F600"], 1)
+    with pytest.raises(SafetyAckRequired):
+        r.ctl.fire(1.0, 1.0)
+
+
+@pytest.mark.case("C-13")
+def test_stopped_job_uses_up_the_ack(make_rig: Callable[..., Rig]) -> None:
+    r = make_rig(time_scale=1.0, prof=profile()).start()
+    h = r.ctl.run_job(["G1 X300 F600"], 1)
+    assert wait_until(lambda: r.ctl.state is S.RUNNING)
+    r.ctl.stop()
+    assert h.wait(10) and h.ok is False
+    assert r.ctl.safety_ack is False
+
+
+@pytest.mark.case("C-13")
+def test_frame_keeps_the_ack_and_disconnect_clears_it(make_rig: Callable[..., Rig]) -> None:
+    r = make_rig(prof=profile()).start()
+    r.ctl.frame(Rect(0, 0, 1, 1), 0.0, 1000).result(10)
+    assert r.ctl.safety_ack is True  # framing is part of getting ready to burn
+    r.ctl.disconnect()
+    assert wait_until(lambda: r.ctl.state is S.DISCONNECTED)
+    assert r.ctl.safety_ack is False

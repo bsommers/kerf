@@ -722,7 +722,7 @@ These come from the adversarial review, numbered by finding. Each one adds or re
 **A1 — Console and pointer gating (high).** `send_command` runs through `console_filter(line, state, ack) -> Allowed | Blocked(reason)`.
 It always blocks `$RST`, `$N`, `$n=` (those go through `write_setting`). It blocks lines containing `M3`, `M4`, `S<n>` (n>0), `G0` or `G1`
 unless `ack` is set and the state is READY. `fire()` and `frame()` raise `SafetyAckRequired` without the ack. New tests: **C-12** (filter table),
-**C-13** (fire/frame without the ack; `run_job` without the ack too, owner decision 2026-12-04).
+**C-13** (fire/frame without the ack; `run_job` without the ack too; the ack is cleared when a job ends however it ends and on disconnect, but not by frame; owner decisions 2026-12-04).
 
 **A2 — Preflight ownership (high).** Preflight takes `doc`, `ctx` and the active `Fixture` (signature in §4.3). The active fixture comes from
 `AppPrefs.setup_profile` → `MachineProfile.setup_profiles: dict[str, SetupProfile(fixture_id: str | None, camera_alignment: str)]`;

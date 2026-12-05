@@ -371,7 +371,10 @@ class Controller:
         return self._ack
 
     def set_safety_ack(self, value: bool) -> None:
-        """Set the session safety ack that ``fire``, ``frame`` and ``run_job`` require."""
+        """Set the safety ack that ``fire``, ``frame`` and ``run_job`` require.
+
+        It lasts until a job ends (however it ends) or the connection closes.
+        """
         self._ack = bool(value)
 
     def settings(self) -> Mapping[int, str]:
@@ -808,6 +811,7 @@ class Controller:
             f.cancel()
         self._fire_deadline = None
         self._fire_active = False
+        self._ack = False  # a new connection needs a new ack
         final = ControllerState.ERROR if self._error_exit else ControllerState.DISCONNECTED
         self._set_state(final)
         self._emit(Disconnected(reason))
@@ -1034,6 +1038,10 @@ class Controller:
             self._job = None
         with self._lock:
             self._job_reserved = False
+        if job.kind == "job":
+            # Owner decision: every burn needs a fresh ack, so a job uses it up however it
+            # ends. Cleared before any event, so listeners never see a stale ack.
+            self._ack = False
         if set_state and self._state in (ControllerState.RUNNING, ControllerState.PAUSED):
             self._set_state(ControllerState.READY)
         if job.kind == "job":

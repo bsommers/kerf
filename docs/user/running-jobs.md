@@ -100,7 +100,7 @@ Before any laser-firing command, Kerf checks the job. Exact message wording is n
 | `ALARM_STATE` | The controller is in alarm |
 | `NOT_IDLE` | The controller is not idle |
 | `ROTARY_HOMING_ENABLED` | A rotary job with homing enabled in the controller |
-| `NO_SAFETY_ACK` | The safety acknowledgement is not set for this session |
+| `NO_SAFETY_ACK` | The safety acknowledgement is not set; it is needed again for every job |
 | `CURRENT_POS_UNKNOWN` | `current_position` mode without a known head position |
 | `REGISTRATION_STALE` | The work offset changed since the registration points were captured |
 
