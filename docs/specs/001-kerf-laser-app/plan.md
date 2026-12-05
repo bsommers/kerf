@@ -463,6 +463,8 @@ verify.sh**, run from checklist `checklists/hil.md`). Markers are registered in 
 | B-03 | negative | batch project path escapes batch dir (`../x.kerf`, absolute), missing file, schema 2, copies 0 | rejected before any motion | integration/security |
 | B-04 | resume guard | batch file edited after partial run → resume refused (sha mismatch) | as stated | integration |
 | B-05 | abort | prompt returns False → batch stops at boundary; state persisted | as stated | integration |
+| B-07 | progress events | 2-job batch → `copy`/`waiting` events in order with job, copy and file name only; a raising callback never breaks the batch | as stated | integration |
+| B-08 | dock status | Machine dock `machine_batch_status` hidden before; shows job/copy and the waiting text at a pause; hidden after done, stop, failure and disconnect | as stated | system (GUI) |
 | W-01 | testgrid | `testgrid` 5×5 power×speed produces 25 squares + labels on separate low-power layer; settings exact | as stated | unit |
 | UI-01 | gui | draw each primitive with mouse in pytest-qt; undo/redo restores model exactly | model equality | system |
 | UI-02 | gui | switch display unit mm↔in: rulers, property fields, jog steps update; model unchanged | as stated | system |

@@ -13,11 +13,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtWidgets import QTableWidgetItem
+from PySide6.QtWidgets import QLabel, QTableWidgetItem
 from pytestqt.qtbot import QtBot
 
 from kerf.app.batch import BETWEEN_COPIES
 from kerf.app.batch_draft import BatchDraft
+from kerf.app.services import JobService, MachineFault
 from kerf.core.assets import AssetStore
 from kerf.core.project import load_project, save_project
 from kerf.grbl.ports import PortInfo
@@ -483,3 +484,109 @@ def test_autosave_failure_is_reported_not_raised(
     assert not win.autosave.flush()
     assert "Autosave failed" in win.statusBar().currentMessage()
     assert win.autosave.dirty  # retried on the next tick
+
+
+def _dock_label(win: MainWindow) -> QLabel:
+    label = win.machine_panel.findChild(QLabel, "machine_batch_status")
+    assert label is not None
+    return label
+
+
+@pytest.mark.case("B-08")
+def test_dock_batch_line_is_hidden_then_tracks_jobs_copies_and_pauses(
+    qtbot: QtBot, tmp_path: Path
+) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 2, None), ("b.kerf", 1, None)])
+    win, _farm = _window(qtbot, tmp_path)
+    win.machine_panel.confirm_safety = lambda: True
+    bw = _ready(qtbot, win)
+    label = _dock_label(win)
+    assert label.isHidden()
+    seen: list[tuple[str, bool]] = []
+    bw.open_batch(str(path))
+    Dialogs(bw)
+
+    def prompt(_message: str) -> bool:
+        seen.append((label.text(), label.isVisible()))
+        return True
+
+    bw.prompt_fn = prompt
+    texts: list[str] = []
+    bw.batch_status.connect(texts.append)
+    _run_and_wait(qtbot, bw)
+    assert texts == [
+        "Batch: job 1 of 2 (a.kerf), copy 1 of 2",
+        "Batch: waiting for you before copy 2 of 2",
+        "Batch: job 1 of 2 (a.kerf), copy 2 of 2",
+        "Batch: waiting for you before copy 1 of 1",
+        "Batch: job 2 of 2 (b.kerf), copy 1 of 1",
+        "",
+    ]
+    assert seen == [
+        ("Batch: waiting for you before copy 2 of 2", True),
+        ("Batch: waiting for you before copy 1 of 1", True),
+    ]
+    assert label.isHidden() and label.text() == ""
+    assert str(tmp_path) not in "".join(texts)
+
+
+@pytest.mark.case("B-08")
+def test_dock_batch_line_hides_after_stop_at_a_pause(qtbot: QtBot, tmp_path: Path) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 3, None)])
+    win, _farm = _window(qtbot, tmp_path)
+    win.machine_panel.confirm_safety = lambda: True
+    bw = _ready(qtbot, win)
+    Dialogs(bw, [False])
+    bw.open_batch(str(path))
+    _run_and_wait(qtbot, bw)
+    rep = bw.report
+    assert rep is not None and rep.aborted
+    assert _dock_label(win).isHidden()
+
+
+@pytest.mark.case("B-08")
+def test_dock_batch_line_hides_after_a_failed_copy(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 2, None)])
+    win, _farm = _window(qtbot, tmp_path)
+    win.machine_panel.confirm_safety = lambda: True
+    bw = _ready(qtbot, win)
+    dlg = Dialogs(bw)
+    bw.open_batch(str(path))
+    real = JobService.start
+    calls: list[int] = []
+
+    def flaky(self: JobService, *a: Any, **k: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 2:
+            raise MachineFault("boom")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(JobService, "start", flaky)
+    _run_and_wait(qtbot, bw)
+    assert bw.report is None and dlg.errors and "boom" in dlg.errors[-1]
+    assert _dock_label(win).isHidden()
+
+
+@pytest.mark.case("B-08")
+def test_dock_batch_line_hides_when_the_machine_disconnects(qtbot: QtBot, tmp_path: Path) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 2, None)])
+    win, _farm = _window(qtbot, tmp_path)
+    win.machine_panel.confirm_safety = lambda: True
+    bw = _ready(qtbot, win)
+    label = _dock_label(win)
+    shown: list[bool] = []
+    bw.open_batch(str(path))
+    Dialogs(bw)
+
+    def prompt(_m: str) -> bool:
+        shown.append(label.isVisible())
+        win.machine_panel._on_lost("cable pulled")
+        shown.append(label.isVisible())
+        return False
+
+    bw.prompt_fn = prompt
+    _run_and_wait(qtbot, bw)
+    assert shown == [True, False]
+    assert label.isHidden()

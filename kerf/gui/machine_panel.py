@@ -198,6 +198,11 @@ class MachinePanel(QWidget):
         root.addWidget(self.goto_button)
         root.addLayout(row(self.frame_button, self.fire_pct, self.fire_button))
         root.addLayout(row(self.run_button, self.pause_button, self.stop_button))
+        self.batch_label = QLabel("")
+        self.batch_label.setObjectName("machine_batch_status")
+        self.batch_label.setWordWrap(True)
+        self.batch_label.hide()
+        root.addWidget(self.batch_label)
         root.addWidget(self.progress_bar)
         root.addWidget(self.eta_label)
         root.addWidget(self.message_label)
@@ -346,6 +351,15 @@ class MachinePanel(QWidget):
 
         self.bg.submit(lambda: session.__exit__(None, None, None), done, lambda _e: done(None))
 
+    def set_batch_status(self, text: str) -> None:
+        """Show the Batch window's progress line; empty text (or no machine) hides it."""
+        if not text or self.session is None:
+            self.batch_label.clear()
+            self.batch_label.hide()
+            return
+        self.batch_label.setText(text)
+        self.batch_label.show()
+
     def _on_lost(self, reason: str) -> None:
         if self.session is not None and not self._connecting:
             self._cleanup(f"Connection lost: {reason}")
@@ -355,6 +369,7 @@ class MachinePanel(QWidget):
         self.jobs = None
         self._job = None
         self._firing = False
+        self.set_batch_status("")
         self.dro_x.setText("-")
         self.dro_y.setText("-")
         self._say(text)

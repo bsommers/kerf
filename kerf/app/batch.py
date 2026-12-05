@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import tomllib
@@ -198,6 +199,20 @@ def between_copies_message(
     return "\n".join(parts)
 
 
+@dataclass(frozen=True)
+class BatchEvent:
+    """Where the run is. ``kind`` is ``"waiting"`` (at the between-copies pause, before the
+    question is asked) or ``"copy"`` (the copy is about to start). Indexes are 0-based;
+    ``project`` is the file name only."""
+
+    kind: Literal["waiting", "copy"]
+    job_index: int
+    jobs: int
+    project: str
+    copy_index: int
+    copies: int
+
+
 class BatchRunner:
     def __init__(
         self,
@@ -206,11 +221,21 @@ class BatchRunner:
         prompt: Callable[[str], bool],
         *,
         confirm_safety: bool = False,
+        on_event: Callable[[BatchEvent], None] | None = None,
     ) -> None:
+        self.on_event = on_event
         self.batch_path = Path(batch_path)
         self.jobs = job_service
         self.prompt = prompt
         self.confirm_safety = confirm_safety
+
+    def _emit(self, kind: Literal["waiting", "copy"], batch: Batch, ji: int, ci: int) -> None:
+        """Report progress; a failing observer is ignored so it can never break the batch."""
+        if self.on_event is None:
+            return
+        job = batch.jobs[ji]
+        with contextlib.suppress(Exception):  # progress display only; the run must go on
+            self.on_event(BatchEvent(kind, ji, len(batch.jobs), job.path.name, ci, job.spec.copies))
 
     # -- state ------------------------------------------------------------------------
     def _read_state(self, batch: Batch) -> set[tuple[int, int]]:
@@ -276,6 +301,8 @@ class BatchRunner:
                 message = between_copies_message(
                     job.spec.prompt, ji, ci, job.spec.copies, pause=burned_any
                 )
+                if message is not None:
+                    self._emit("waiting", batch, ji, ci)
                 if message is not None and not self.prompt(message):
                     report.aborted = True
                     report.completed = sorted(done)
@@ -290,6 +317,7 @@ class BatchRunner:
                         self.jobs.go_to(snapshot)  # A9: back to the snapshot, wait for Idle
                     opts = JobOptions(origin_mode="current", wpos=snapshot)
                 first_in_run = False
+                self._emit("copy", batch, ji, ci)
                 try:
                     run = self.jobs.start(
                         job.doc, job.assets, opts, confirm_safety=self.confirm_safety

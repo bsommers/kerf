@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from kerf.app.batch import BatchReport, BatchRunner, load_batch
+from kerf.app.batch import BatchEvent, BatchReport, BatchRunner, load_batch
 from kerf.app.batch_draft import ORIGIN_MODES, BatchDraft
 from kerf.app.services import JobService
 from kerf.core.errors import KerfError
@@ -56,6 +56,8 @@ def ask_continue(parent: QWidget | None, message: str) -> bool:
 class BatchWindow(QDialog):
     _prompt_requested = Signal(str)
     _finished = Signal()
+    _event = Signal(object)  # BatchEvent from the worker thread, queued to the GUI thread
+    batch_status = Signal(str)  # Machine dock line; "" means no batch is running
 
     def __init__(
         self,
@@ -85,6 +87,7 @@ class BatchWindow(QDialog):
         self._loading = False
         self._build()
         self._prompt_requested.connect(self._on_prompt, Qt.ConnectionType.QueuedConnection)
+        self._event.connect(self._on_event, Qt.ConnectionType.QueuedConnection)
         self._sync()
 
     # ------------------------------------------------------------------------------ layout
@@ -308,7 +311,13 @@ class BatchWindow(QDialog):
             self._say("Batch not started: safety questions were not confirmed.")
             return False
         resume = self.resume_box.isChecked()
-        runner = BatchRunner(path, jobs, self._prompt_from_worker, confirm_safety=True)
+        runner = BatchRunner(
+            path,
+            jobs,
+            self._prompt_from_worker,
+            confirm_safety=True,
+            on_event=self._event.emit,
+        )
         self.running = True
         self.report = None
         self._stop.clear()
@@ -335,8 +344,19 @@ class BatchWindow(QDialog):
         finally:
             self._answer.set()
 
+    def _on_event(self, ev: BatchEvent) -> None:
+        if not self.running:
+            return  # a late event after the batch ended must not bring the line back
+        where = f"copy {ev.copy_index + 1} of {ev.copies}"
+        if ev.kind == "waiting":
+            text = f"Batch: waiting for you before {where}"
+        else:
+            text = f"Batch: job {ev.job_index + 1} of {ev.jobs} ({ev.project}), {where}"
+        self.batch_status.emit(text)
+
     def _done(self, report: BatchReport) -> None:
         self.running = False
+        self.batch_status.emit("")
         self.report = report
         if report.aborted:
             self._say(
@@ -350,6 +370,7 @@ class BatchWindow(QDialog):
 
     def _failed(self, exc: BaseException) -> None:
         self.running = False
+        self.batch_status.emit("")
         self._error(f"Batch failed: {exc}" if isinstance(exc, KerfError) else f"Batch error: {exc}")
         self._sync()
         self._finished.emit()

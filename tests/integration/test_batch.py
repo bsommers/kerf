@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from kerf.app import commands
-from kerf.app.batch import BETWEEN_COPIES, BatchRunner, load_batch
+from kerf.app.batch import BETWEEN_COPIES, BatchEvent, BatchRunner, load_batch
 from kerf.app.services import JobService, MachineFault, MachineSession
 from kerf.core.errors import BatchError, SafetyAckRequired
 from tests.support.appkit import FakeFarm, make_ctx, run_cli, simple_doc, write_project
@@ -70,8 +70,12 @@ class Rig:
             emit_fn=self.emitter,
         )
 
-    def runner(self, path: Path, prompt: Any = None, confirm: bool = True) -> BatchRunner:
-        return BatchRunner(path, self.js, prompt or (lambda _m: True), confirm_safety=confirm)
+    def runner(
+        self, path: Path, prompt: Any = None, confirm: bool = True, on_event: Any = None
+    ) -> BatchRunner:
+        return BatchRunner(
+            path, self.js, prompt or (lambda _m: True), confirm_safety=confirm, on_event=on_event
+        )
 
     def close(self) -> None:
         self.session.__exit__(None, None, None)
@@ -302,3 +306,55 @@ def test_unattended_cli_batch_stops_after_the_first_copy(tmp_path: Path) -> None
     code, out, err = run_cli(ctx, "--port", "fake://", "batch", "--confirm-safety", str(path))
     assert code == 1 and "copy boundary" in out + err  # pytest stdin is not a terminal
     assert _state(path)["completed"] == [[0, 0]]
+
+
+@pytest.mark.case("B-07")
+def test_events_report_waiting_and_copy_in_order_across_two_jobs(
+    tmp_path: Path, rig_factory: Any
+) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 2, ""), ("b.kerf", 1, "")])
+    r = rig_factory()
+    log: list[Any] = []
+
+    def note(e: BatchEvent) -> None:
+        log.append((e.kind, e.job_index, e.jobs, e.project, e.copy_index, e.copies))
+
+    report = r.runner(path, lambda _m: log.append("prompt") or True, on_event=note).run()
+    assert not report.aborted
+    # No pause before the very first copy; a "waiting" event precedes every later question.
+    assert log == [
+        ("copy", 0, 2, "a.kerf", 0, 2),
+        ("waiting", 0, 2, "a.kerf", 1, 2),
+        "prompt",
+        ("copy", 0, 2, "a.kerf", 1, 2),
+        ("waiting", 1, 2, "b.kerf", 0, 1),
+        "prompt",
+        ("copy", 1, 2, "b.kerf", 0, 1),
+    ]
+
+
+@pytest.mark.case("B-07")
+def test_declined_pause_has_no_copy_event_and_names_carry_no_directory(
+    tmp_path: Path, rig_factory: Any
+) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 2, "")])
+    r = rig_factory()
+    events: list[BatchEvent] = []
+    report = r.runner(path, lambda _m: False, on_event=events.append).run()
+    assert report.aborted and report.executed == 1
+    assert [e.kind for e in events] == ["copy", "waiting"]
+    assert all(e.project == "a.kerf" for e in events)
+
+
+@pytest.mark.case("B-07")
+def test_a_raising_event_callback_does_not_break_the_batch(
+    tmp_path: Path, rig_factory: Any
+) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 2, "")])
+    r = rig_factory()
+
+    def boom(_e: BatchEvent) -> None:
+        raise RuntimeError("observer bug")
+
+    report = r.runner(path, on_event=boom).run()
+    assert r.emitter.runs == 2 and report.executed == 2 and not report.aborted

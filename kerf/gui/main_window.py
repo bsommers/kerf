@@ -299,6 +299,7 @@ class MainWindow(QMainWindow):
             self.machine_panel.stop_job,
             self,
         )
+        win.batch_status.connect(self.machine_panel.set_batch_status)
         self.batch_window = win
         win.show()
         return win
