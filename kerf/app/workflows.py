@@ -1,4 +1,4 @@
-"""Workflows that build documents: the material test grid (W-01)."""
+"""Workflows that build documents: the material test grid (W-01), rotary calibration."""
 
 from __future__ import annotations
 
@@ -7,8 +7,20 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from kerf.core.document import CutSettings, Document, Layer, RectShape, Shape, TextShape
+from kerf.app.services import JobOptions, JobService, RunningJob
+from kerf.core.assets import AssetStore
+from kerf.core.document import (
+    CutSettings,
+    Document,
+    Layer,
+    RectShape,
+    RotarySettings,
+    Shape,
+    TextShape,
+)
 from kerf.core.errors import KerfError
+from kerf.core.machine import MachineProfile, RotaryHardware
+from kerf.plan.rotary import calibrated_y_scale, initial_y_scale, rotary_test_doc
 
 MAX_CELLS = 400
 LABEL_LAYER = "labels"
@@ -177,3 +189,96 @@ def make_testgrid(
 
 def _first_line(exc: Exception) -> str:
     return str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+
+
+# --------------------------------------------------------------------------- rotary (Task 20)
+DEFAULT_Y_STEPS_PER_MM = 80.0  # GRBL's $101 default, used when the machine was not probed
+DEFAULT_OBJECT_DIAMETER_MM = 60.0
+CALIBRATION_LENGTH_MM = 100.0
+CALIBRATION_X_MM = 10.0
+
+
+def y_steps_per_mm(machine: MachineProfile) -> float:
+    """The controller's ``$101`` from the probed settings, else the GRBL default."""
+    raw = (machine.probed or {}).get(101)
+    try:
+        v = float(raw) if raw is not None else DEFAULT_Y_STEPS_PER_MM
+    except ValueError:
+        return DEFAULT_Y_STEPS_PER_MM
+    return v if v > 0 else DEFAULT_Y_STEPS_PER_MM
+
+
+def rotary_from_hardware(
+    machine: MachineProfile,
+    hardware: RotaryHardware,
+    object_diameter_mm: float = DEFAULT_OBJECT_DIAMETER_MM,
+    *,
+    enabled: bool = True,
+    y_invert: bool = False,
+) -> RotarySettings:
+    """Rotary settings with steps and roller pre-filled from ``hardware``; uncalibrated."""
+    try:
+        return RotarySettings(
+            enabled=enabled,
+            steps_per_rev=hardware.steps_per_rev,
+            roller_diameter_mm=hardware.roller_diameter_mm,
+            object_diameter_mm=object_diameter_mm,
+            y_scale=initial_y_scale(
+                hardware.steps_per_rev, hardware.roller_diameter_mm, y_steps_per_mm(machine)
+            ),
+            y_invert=y_invert,
+            calibrated=False,
+        )
+    except ValueError as exc:
+        raise WorkflowError(f"invalid rotary values: {_first_line(exc)}") from exc
+
+
+def circumference_mm(rot: RotarySettings) -> float:
+    """The wrap height: the object's circumference in surface mm."""
+    return math.pi * rot.object_diameter_mm
+
+
+def with_object_diameter(rot: RotarySettings, object_diameter_mm: float) -> RotarySettings:
+    try:
+        return RotarySettings.model_validate(
+            {**rot.model_dump(), "object_diameter_mm": object_diameter_mm}
+        )
+    except ValueError as exc:
+        raise WorkflowError(f"invalid object diameter: {_first_line(exc)}") from exc
+
+
+def calibration_document(rot: RotarySettings, length_mm: float = CALIBRATION_LENGTH_MM) -> Document:
+    """``rotary_test_doc`` carrying ``rot`` (enabled), so the job is scaled like a real one."""
+    try:
+        doc = rotary_test_doc(length_mm)
+    except ValueError as exc:
+        raise WorkflowError(str(exc)) from exc
+    # The test line's end ticks reach X = -5; move it inside the bed so absolute origin is legal.
+    shift = (1.0, 0.0, 0.0, 1.0, CALIBRATION_X_MM, 0.0)
+    shapes = [sh.model_copy(update={"transform": shift}) for sh in doc.shapes]
+    return doc.model_copy(
+        update={"shapes": shapes, "rotary": rot.model_copy(update={"enabled": True})}
+    )
+
+
+def burn_calibration(
+    jobs: JobService,
+    rot: RotarySettings,
+    *,
+    length_mm: float = CALIBRATION_LENGTH_MM,
+    confirm_safety: bool,
+) -> RunningJob:
+    """Burn the calibration line through ``JobService.start`` (preflight and ack gate apply)."""
+    doc = calibration_document(rot, length_mm)
+    return jobs.start(doc, AssetStore(), JobOptions(), confirm_safety=confirm_safety)
+
+
+def apply_calibration(
+    rot: RotarySettings, measured_mm: float, commanded_mm: float = CALIBRATION_LENGTH_MM
+) -> RotarySettings:
+    """Store the corrected ``y_scale`` and mark the rotary calibrated."""
+    try:
+        scale = calibrated_y_scale(rot.y_scale, commanded_mm, measured_mm)
+    except ValueError as exc:
+        raise WorkflowError(str(exc)) from exc
+    return rot.model_copy(update={"y_scale": scale, "calibrated": True})

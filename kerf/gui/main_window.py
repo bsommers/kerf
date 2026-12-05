@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QWidget,
 )
@@ -34,6 +35,7 @@ from kerf.gui.layers_panel import LayersPanel
 from kerf.gui.machine_panel import MachinePanel
 from kerf.gui.material_dialog import run_material_dialog
 from kerf.gui.properties import PropertiesPanel
+from kerf.gui.rotary_dialog import RotaryDialog
 from kerf.gui.signals import GuiSignals
 from kerf.gui.tools import ToolManager
 from kerf.gui.undo import DocumentEditor
@@ -93,6 +95,7 @@ class MainWindow(QMainWindow):
         self.signals.unit_changed.connect(self._on_unit)
         self.undo_stack.cleanChanged.connect(self._on_clean_changed)
         self._on_unit(self.signals.unit)
+        self._build_rotary_ui()
         self._update_title()
         self.resize(1280, 800)
 
@@ -209,6 +212,45 @@ class MainWindow(QMainWindow):
             group.addAction(act)
             view_menu.addAction(act)
             self.unit_actions[unit] = act
+
+    # ------------------------------------------------------------------ rotary
+    def _build_rotary_ui(self) -> None:
+        """Tools > Rotary setup, the status-bar badge, and the "rotate" jog label."""
+        tools = next((a.menu() for a in self.menuBar().actions() if a.text() == "&Tools"), None)
+        if not isinstance(tools, QMenu):
+            tools = self.menuBar().addMenu("&Tools")
+        tools.addAction(self._bind("rotary.setup", self._show_rotary))
+        self.rotary_label = QLabel("")
+        self.rotary_label.setObjectName("rotary_badge")
+        self.statusBar().addPermanentWidget(self.rotary_label)
+        self.rotary_dialog: RotaryDialog | None = None
+        self.signals.document_changed.connect(lambda _old, new: self._sync_rotary(new))
+        self._sync_rotary(self.service.document)
+
+    def _sync_rotary(self, doc: Document) -> None:
+        rot = doc.rotary
+        on = rot is not None and rot.enabled
+        self.machine_panel.jog_pad.set_y_label("rotate" if on else "Y")
+        if rot is not None and on:
+            self.rotary_label.setText("Rotary" if rot.calibrated else "Rotary (uncalibrated)")
+        else:
+            self.rotary_label.setText("")
+
+    def _show_rotary(self) -> None:
+        self.open_rotary_dialog()
+
+    def open_rotary_dialog(self) -> RotaryDialog:
+        dlg = RotaryDialog(
+            self.machine,
+            self.editor,
+            lambda: self.machine_panel.jobs,
+            self.machine_panel.bg,
+            self,
+            self.machine_panel.track_job,
+        )
+        self.rotary_dialog = dlg
+        dlg.show()
+        return dlg
 
     # ------------------------------------------------------------------ view state
     def set_grid_visible(self, visible: bool) -> None:

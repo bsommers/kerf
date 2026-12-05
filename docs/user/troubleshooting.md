@@ -77,6 +77,7 @@ Each preflight issue has a code. The exact message wording is not fixed in the s
 | `BOUNDS_UNVERIFIED` | Confirm the head was at the bed corner when you set the origin |
 | `BANDWIDTH` | The job needs more data than the baud rate carries. Raise the line interval or reduce image detail |
 | `FEED_CLAMPED` | A rotary feed was limited to the controller's maximum |
+| `ROTARY_UNCALIBRATED` | Run the rotary [calibration wizard](rotary.md#calibration-wizard) |
 
 ## Other symptoms
 

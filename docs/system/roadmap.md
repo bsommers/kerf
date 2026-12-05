@@ -1,6 +1,6 @@
 # Roadmap
 
-!!! info "Status: Tasks 1, 3-19, 8b, 21, 22, 26 and 27 done; Task 2 needs hardware; Tasks 20 and 23-25 planned"
+!!! info "Status: Tasks 1, 3-22, 8b, 26 and 27 done; Task 2 needs hardware; Tasks 23-25 planned"
     Source: plan §7 and the amended dependency graph (A16). Task 8b is numbered after 8 but is a prerequisite of Task 8 (A16).
 
 ## Tasks
@@ -27,7 +27,7 @@
 | 17 | GUI tools, properties, layers, presets, material picker | 16 | done |
 | 18 | GUI machine control, preview, start-job wizard | 17 | done |
 | 19 | Importers (SVG, DXF, image) | 4, 5 | done |
-| 20 | Rotary (R3) end to end | 18, 8 | planned |
+| 20 | Rotary (R3) end to end | 18, 8 | done |
 | 21 | Camera | 16, 13 | done |
 | 22 | Registration (GUI dialog) | 18, 21 | done |
 | 23 | Batch window and workflow polish | 15, 18 | planned |

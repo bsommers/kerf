@@ -12,7 +12,7 @@ from uuid import UUID
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
 from kerf.app.services import DocumentService
-from kerf.core.document import Document, Layer, Shape
+from kerf.core.document import Document, Layer, RotarySettings, Shape
 from kerf.core.geometry import compose, translate
 
 
@@ -79,6 +79,9 @@ class DocumentEditor:
             return s.update_shapes(moved)
 
         self._push("Move shapes", op)
+
+    def set_rotary(self, rotary: RotarySettings | None, text: str = "Rotary settings") -> None:
+        self._push(text, lambda s: s.set_rotary(rotary))
 
     def set_layers(self, layers: Iterable[Layer], text: str = "Edit layers") -> None:
         new = list(layers)

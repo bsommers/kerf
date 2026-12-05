@@ -117,6 +117,6 @@ Before any laser-firing command, Kerf checks the job. Exact message wording is n
 | `BANDWIDTH` | Estimated data rate is over 80 % of what the baud rate carries |
 | `FEED_CLAMPED` | A rotary feed rate was limited to the controller's maximum |
 
-Planner warnings (`OPEN_PATH_FILL`, `EMPTY_LAYER`, `TINY_SEGMENT`) appear alongside them. An uncalibrated rotary also produces a warning when a rotary job starts.
+Planner warnings (`OPEN_PATH_FILL`, `EMPTY_LAYER`, `TINY_SEGMENT`) appear alongside them. An uncalibrated rotary also produces the warning `ROTARY_UNCALIBRATED` when a rotary job starts, and a design taller than the object circumference produces `OVER_CIRCUMFERENCE`.
 
 You can run the offline checks without a machine, with `kerf check` (see [Command line](cli.md)).

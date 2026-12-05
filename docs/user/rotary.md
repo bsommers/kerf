@@ -1,7 +1,7 @@
 # Rotary (R3)
 
-!!! info "Status: planned (Task 20)"
-    Rotary support is not implemented. This page is the design. The R3 numbers in the profile are placeholders until measured on hardware.
+!!! info "Status: implemented (Task 20), simulator-tested only"
+    Tools, Rotary setup, the wrap band on the canvas, the calibration wizard, the uncalibrated warning and the "rotate" jog label all work against the simulator. Nothing has run on a real R3 yet, and the R3 numbers in the profile are placeholders until measured on hardware.
 
 The ATOMSTACK R3 is a roller rotary. It replaces the Y motor's job: instead of moving the bed, it turns the object so the laser engraves around its surface.
 
@@ -42,7 +42,9 @@ The placeholder values will be a little wrong. The wizard fixes this:
 3. You enter it. Kerf updates the scale: `y_scale = y_scale × 100 ÷ measured`.
 4. The document stores the new scale and marks the rotary calibrated.
 
-Kerf rejects a measured length of zero or less, and a correction ratio outside 0.5 to 2, as a likely mistake. Starting a rotary job with an uncalibrated document gives a warning. The target after one calibration pass is within 0.5 mm over 100 mm on a can (to be checked on hardware).
+In the dialog: press "Burn test line..." (it opens the normal start-job wizard, so the safety questions and preflight apply), measure the line along the surface, type the length under "Measured length" and press "Store calibration".
+
+Kerf rejects a measured length of zero or less, and a correction ratio outside 0.5 to 2, as a likely mistake. Starting a rotary job with an uncalibrated document lists the warning `ROTARY_UNCALIBRATED` in the wizard preflight, and the status bar badge reads "Rotary (uncalibrated)". The target after one calibration pass is within 0.5 mm over 100 mm on a can (to be checked on hardware).
 
 ## Preview
 

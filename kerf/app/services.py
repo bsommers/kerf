@@ -19,7 +19,7 @@ from uuid import UUID
 
 from kerf.app.context import AppContext
 from kerf.core.assets import AssetStore
-from kerf.core.document import Document, Layer, Shape
+from kerf.core.document import Document, Layer, RotarySettings, Shape
 from kerf.core.errors import (
     BusyError,
     CapabilityError,
@@ -118,13 +118,23 @@ def default_preflight(
 ) -> Sequence[IssueLike]:
     from kerf.gcode.preflight import (
         LiveMachineFacts,
+        PreflightIssue,
         preflight,
     )
 
     facts = LiveMachineFacts(
         settings=live.settings, state=live.state, wpos=live.wpos, safety_ack=live.safety_ack
     )
-    out: Sequence[IssueLike] = preflight(plan, doc, jctx, machine, fixture, facts)
+    out: list[IssueLike] = list(preflight(plan, doc, jctx, machine, fixture, facts))
+    rot = doc.rotary
+    if rot is not None and rot.enabled and not rot.calibrated:
+        out.append(
+            PreflightIssue(
+                "ROTARY_UNCALIBRATED",
+                "warn",
+                "the rotary y-scale is not calibrated; sizes around the object may be off",
+            )
+        )
     return out
 
 
@@ -566,6 +576,9 @@ class DocumentService:
 
     def update_shape(self, shape: Shape) -> Document:
         return self.update_shapes([shape])
+
+    def set_rotary(self, rotary: RotarySettings | None) -> Document:
+        return self._commit(self._doc.model_copy(update={"rotary": rotary}))
 
     def set_layers(self, layers: Iterable[Layer]) -> Document:
         new = list(layers)

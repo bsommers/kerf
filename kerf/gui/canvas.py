@@ -98,6 +98,7 @@ class CanvasScene(QGraphicsScene):
         self.assets = assets
         self.show_grid = True
         self.background_item: QGraphicsItem | None = None
+        self.wrap_height_mm: float | None = None  # rotary: the object's circumference
         self.items_by_id: dict[UUID, ShapeGraphicsItem] = {}
         self._colors: dict[str, str] = {}
         self.setSceneRect(
@@ -139,6 +140,7 @@ class CanvasScene(QGraphicsScene):
         if bg is not None:
             self.addItem(bg)
         self._colors = {la.id: la.color for la in doc.layers}
+        self._set_wrap(doc)
         for s in doc.shapes:
             self._add(s)
 
@@ -158,8 +160,16 @@ class CanvasScene(QGraphicsScene):
         for sid, it in self.items_by_id.items():
             it.setSelected(sid in ids and bool(it.flags() & it.GraphicsItemFlag.ItemIsSelectable))
 
+    def _set_wrap(self, doc: Document) -> None:
+        rot = doc.rotary
+        wrap = math.pi * rot.object_diameter_mm if rot is not None and rot.enabled else None
+        if wrap != self.wrap_height_mm:
+            self.wrap_height_mm = wrap
+            self.invalidate(layers=self.SceneLayer.BackgroundLayer)
+
     def on_document_changed(self, old: Document, new: Document) -> None:
         """Sync items to ``new``, keeping the selection (one ``selectionChanged`` at most)."""
+        self._set_wrap(new)
         before = self.selected_ids() if old.id == new.id else set()
         had = self.selected_ids()
         blocked = self.blockSignals(True)
@@ -213,6 +223,10 @@ class CanvasScene(QGraphicsScene):
             painter.setPen(cosmetic_pen("#d9a441", dashed=True))
             painter.setBrush(QBrush(QColor(217, 164, 65, 28)))
             painter.drawRect(fx)
+        if self.wrap_height_mm is not None:  # rotary wrap band: design Y 0..circumference
+            painter.setPen(cosmetic_pen("#41b3d9", dashed=True))
+            painter.setBrush(QBrush(QColor(65, 179, 217, 36)))
+            painter.drawRect(QRectF(0.0, 0.0, self.machine.bed_w_mm, self.wrap_height_mm))
 
     def _px_per_mm(self, painter: QPainter) -> float:
         return abs(painter.worldTransform().m11()) or 1.0
