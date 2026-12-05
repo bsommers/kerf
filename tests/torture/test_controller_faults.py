@@ -226,9 +226,10 @@ class TimeoutOnWrite(FakeGrbl):
     """Behaves like SerialTransport after a write timeout: raises, then reports closed."""
 
     fail = False
+    lines_only = False  # fail only G-code line writes, not single realtime bytes like "?"
 
     def write(self, data: bytes) -> None:
-        if self.fail:
+        if self.fail and (not self.lines_only or len(data) > 1):
             self.close()
             raise TransportWriteTimeout("serial write timed out")
         super().write(data)
@@ -239,6 +240,9 @@ def test_line_write_timeout_disconnects(make_rig: Callable[..., Rig]) -> None:
     r = make_rig(cls=TimeoutOnWrite)
     r.ctl.connect()
     assert isinstance(r.fake, TimeoutOnWrite)
+    # Only line writes fail: a status poll hitting the timeout first would disconnect (and
+    # clear the safety ack) before run_job, a race Windows timing exposed.
+    r.fake.lines_only = True
     r.fake.fail = True
     h = r.ctl.run_job(lines(50), None)
     assert wait_until(lambda: bool(r.rec.of(Disconnected)), 2.0)
