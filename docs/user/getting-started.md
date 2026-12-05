@@ -1,7 +1,7 @@
 # Getting started
 
-!!! info "Status: command line and GUI design tools available; GUI machine control planned (Task 18)"
-    The `kerf` commands work today (see [Command line](cli.md)). `uv run kerf-gui` opens the window with the bed and honeycomb outline, drawing and text tools, layers, properties, the material picker and the camera dock; machine control and the start-job wizard come with Task 18. The GUI tour in the second section is the **planned** first-job workflow; most of its buttons do not exist yet.
+!!! info "Status: command line and GUI available (machine control and wizard tested on the simulator only)"
+    The `kerf` commands work today (see [Command line](cli.md)). `uv run kerf-gui` opens the window with the bed and honeycomb outline, drawing and text tools, layers, properties, the material picker, the camera dock, the Machine dock (connect, jog, frame, hold-to-fire, run/pause/stop), the console and the start-job wizard. Nothing has been run on a real A5 yet.
 
 ## What you can run today
 
@@ -22,7 +22,7 @@ The milestones in the plan arrive in this order:
 
 1. After Task 9, `kerf gcode` writes G-code from a project, so you could send it with another program.
 2. After Task 15, `kerf run` burns from the command line.
-3. After Task 18, the desktop app is usable for flat-bed jobs.
+3. After Task 18 (done), the desktop app is usable for flat-bed jobs.
 4. Tasks 20 to 23 add rotary, camera, registration and batch.
 
 The workflow below is for the finished desktop app (`kerf-gui`).

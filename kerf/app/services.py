@@ -274,14 +274,26 @@ def resolve_port(ctx: AppContext) -> str:
 class MachineSession:
     """Connects a Controller to a port and disconnects (laser off) on exit."""
 
-    def __init__(self, ctx: AppContext, port: str, machine: MachineProfile) -> None:
+    def __init__(
+        self,
+        ctx: AppContext,
+        port: str,
+        machine: MachineProfile,
+        on_event: Callable[[ControllerEvent], None] | None = None,
+    ) -> None:
         self.ctx = ctx
         self.port = port
         self.machine = machine
         self.log = EventLog()
+        self._extra = on_event
         self.controller = Controller(
-            lambda: ctx.open_transport(port, machine.baud), self.log, 20.0, profile=machine
+            lambda: ctx.open_transport(port, machine.baud), self._on_event, 20.0, profile=machine
         )
+
+    def _on_event(self, ev: ControllerEvent) -> None:
+        self.log(ev)
+        if self._extra is not None:
+            self._extra(ev)
 
     def __enter__(self) -> MachineSession:
         try:

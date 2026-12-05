@@ -1,7 +1,7 @@
 # Architecture
 
 !!! info "Status: core library partly implemented (plan §3, §5, §10)"
-    Implemented: `kerf.core` (units, geometry, document, project file, config), `kerf.plan` (line, fill, raster, job, rotary, estimate), `kerf.grbl` (protocol, transport, simulator, streamer, controller), `kerf.registration` and `kerf.materials`. `kerf.gcode`, `kerf.importers` and `kerf.app` (with the CLI) too. `kerf.gui` and `kerf.qtbridge` have the window, canvas, tools, panels and camera dock (Tasks 16, 17, 21); `kerf.vision` and `kerf.app.camera_service` are done (Task 21). Planned: the GUI machine panel and wizards, packaging. See the [Roadmap](roadmap.md). The authority is [plan.md](../specs/001-kerf-laser-app/plan.md); §10 amendments override earlier text.
+    Implemented: `kerf.core` (units, geometry, document, project file, config), `kerf.plan` (line, fill, raster, job, rotary, estimate), `kerf.grbl` (protocol, transport, simulator, streamer, controller), `kerf.registration` and `kerf.materials`. `kerf.gcode`, `kerf.importers` and `kerf.app` (with the CLI) too. `kerf.gui` and `kerf.qtbridge` have the window, canvas, tools, panels and camera dock (Tasks 16, 17, 21); `kerf.vision` and `kerf.app.camera_service` are done (Task 21). The Machine dock, console, preview window and start-job wizard are done too (Task 18). Planned: the rotary, registration and batch dialogs, packaging. See the [Roadmap](roadmap.md). The authority is [plan.md](../specs/001-kerf-laser-app/plan.md); §10 amendments override earlier text.
 
 Kerf is a PySide6 desktop app and a `kerf` CLI over one pure, deterministic planner and emitter. Both front ends reach the same services, so a GUI job and a CLI job produce the same G-code bytes.
 

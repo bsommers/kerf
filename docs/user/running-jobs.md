@@ -1,14 +1,14 @@
 # Running jobs
 
-!!! info "Status: command line available (Tasks 12, 15); GUI and wizard planned (Task 18)"
-    `kerf run`, `frame`, `home` and `unlock` work against the simulator. They have not been tested on a real A5 yet (Task 25). This page is the design. Where the specification does not give exact wording or layout, this page says so.
+!!! info "Status: command line (Tasks 12, 15) and the GUI Machine dock and wizard (Task 18) available"
+    `kerf run`, `frame`, `home` and `unlock` and the GUI controls work against the simulator. They have not been tested on a real A5 yet (Task 25). Where the specification does not give exact wording or layout, this page says so.
 
 !!! warning
     Read [Safety](safety.md) first. Wear eye protection rated for the laser's wavelength, keep the machine in sight, and use scrap material while testing.
 
 ## Connect
 
-Kerf will list serial ports with CH340 and CP210x adapters first, and can auto-detect the port. You pick the port, Kerf opens it at the profile's baud rate, reads the start-up banner, and reads the controller settings (`$$`) and version (`$I`). When the board does not send a banner within about 2.5 s, Kerf sends a line break and `$I` to wake it.
+Kerf lists serial ports with CH340 and CP210x adapters first, and can auto-detect the port. You pick the port, Kerf opens it at the profile's baud rate, reads the start-up banner, and reads the controller settings (`$$`) and version (`$I`). When the board does not send a banner within about 2.5 s, Kerf sends a line break and `$I` to wake it.
 
 The status area shows the machine state and position in your display unit.
 

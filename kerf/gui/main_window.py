@@ -8,14 +8,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QUndoStack
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QKeySequence, QShortcut, QUndoStack
 from PySide6.QtWidgets import (
     QDockWidget,
     QFileDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
-    QPlainTextEdit,
     QWidget,
 )
 
@@ -29,7 +28,10 @@ from kerf.core.project import load_project, save_project
 from kerf.core.units import Unit
 from kerf.gui.camera_dock import CameraDock
 from kerf.gui.canvas import CanvasScene, CanvasWidget
+from kerf.gui.console import ConsoleWidget
+from kerf.gui.job_wizard import JobWizard
 from kerf.gui.layers_panel import LayersPanel
+from kerf.gui.machine_panel import MachinePanel
 from kerf.gui.material_dialog import run_material_dialog
 from kerf.gui.properties import PropertiesPanel
 from kerf.gui.signals import GuiSignals
@@ -105,14 +107,27 @@ class MainWindow(QMainWindow):
             open_materials=lambda: run_material_dialog(self),
         )
         self.properties_panel = PropertiesPanel(self.scene, self.service, self.editor, self.signals)
-        self.console_view = QPlainTextEdit()
-        self.console_view.setReadOnly(True)
-        self.camera_dock = CameraDock(self.ctx, self.scene)
+        self.machine_panel = MachinePanel(
+            self.ctx,
+            self.signals,
+            self.machine,
+            lambda: (self.service.document, self.service.assets),
+            open_wizard=self.open_start_wizard,
+        )
+        self.console = ConsoleWidget(
+            self.machine_panel.send_console, self.ctx.data_dir / "console.log"
+        )
+        self.console_view = self.console.view
+        self.machine_panel.bridge.console_lines.connect(self.console.append_lines)
+        self.camera_dock = CameraDock(
+            self.ctx, self.scene, job_service=lambda: self.machine_panel.jobs
+        )
+        self.wizard: JobWizard | None = None
         contents: dict[str, QWidget] = {
             "layers": self.layers_panel,
             "properties": self.properties_panel,
-            "machine": QLabel("Not connected."),
-            "console": self.console_view,
+            "machine": self.machine_panel,
+            "console": self.console,
             "camera": self.camera_dock,
         }
         for key, title, area in DOCKS:
@@ -155,6 +170,26 @@ class MainWindow(QMainWindow):
         self.redo_action.setShortcut(QKeySequence.StandardKey.Redo)
         edit_menu.addAction(self.undo_action)
         edit_menu.addAction(self.redo_action)
+
+        machine_menu = self.menuBar().addMenu("&Machine")
+        panel = self.machine_panel
+        for cid, slot in (
+            ("job.run", self.open_start_wizard),
+            ("job.frame", panel.request_frame),
+            ("machine.home", panel.home),
+            ("machine.unlock", panel.unlock),
+        ):
+            machine_menu.addAction(self._bind(cid, slot))
+        stop_action = QAction("Stop", self)
+        stop_action.setObjectName("action_job_stop")
+        stop_action.triggered.connect(lambda _c=False: panel.stop_job())
+        machine_menu.addAction(stop_action)
+        # Esc only takes the key while a job runs or is paused (A24); a disabled shortcut
+        # leaves Esc to the drawing tools.
+        self.esc_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
+        self.esc_shortcut.setEnabled(False)
+        self.esc_shortcut.activated.connect(panel.esc_stop)
+        panel.job_active_changed.connect(self.esc_shortcut.setEnabled)
 
         view_menu = self.menuBar().addMenu("&View")
         fit = QAction("Zoom to bed", self)
@@ -241,6 +276,21 @@ class MainWindow(QMainWindow):
             path = Path(name if name.endswith(".kerf") else name + ".kerf")
         target = path
         self._guard(lambda: self.save_project_to(target))
+
+    # ------------------------------------------------------------------ machine
+    def open_start_wizard(self) -> None:
+        jobs = self.machine_panel.jobs
+        if jobs is None:
+            QMessageBox.information(self, "Kerf", "Connect to the machine first.")
+            return
+        wiz = JobWizard(jobs, self.machine_panel.document_source, self.machine_panel.bg, self)
+        wiz.started.connect(self.machine_panel.track_job)
+        self.wizard = wiz
+        wiz.open()
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        self.machine_panel.shutdown()
+        super().closeEvent(event)
 
     def _guard(self, fn: Callable[[], None]) -> None:
         try:

@@ -103,7 +103,7 @@ Kerf talks to the laser through a serial port. Set this up once per computer.
 
     The camera features will need camera permission. macOS asks the first time Kerf opens a camera. If you dismissed the prompt, allow it under System Settings, Privacy and Security, Camera.
 
-Kerf will rank CH340 and CP210x ports first in its port list (planned, Task 18).
+Kerf ranks CH340 and CP210x ports first in the Machine dock port list.
 
 ## Packaged builds (planned)
 

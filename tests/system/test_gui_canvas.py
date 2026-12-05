@@ -91,7 +91,7 @@ def test_zoom_to_cursor_keeps_scene_point_fixed(qtbot: QtBot, tmp_path: Path) ->
         for factor in (1.25, 1.25, 0.8, 3.0):
             view.zoom_at(pos, factor)
             after = view.mapToScene(pos)
-            tol = 1.5 / view.px_per_mm
+            tol = 1.5 / view.px_per_mm + 1e-9  # 1.5 px, minus float noise
             assert abs(after.x() - before.x()) <= tol
             assert abs(after.y() - before.y()) <= tol
 
