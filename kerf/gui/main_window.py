@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from enum import Enum, auto
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, Qt
@@ -64,6 +65,12 @@ def new_document(name: str = "Untitled") -> Document:
         settings=CutSettings(speed_mm_min=3000, power_max_pct=50),
     )
     return Document(id=uuid.uuid4(), name=name, layers=[layer], created_at=now, modified_at=now)
+
+
+class CloseChoice(Enum):
+    SAVE = auto()
+    DISCARD = auto()
+    CANCEL = auto()
 
 
 class MainWindow(QMainWindow):
@@ -449,13 +456,59 @@ class MainWindow(QMainWindow):
         self.registration_dialog = dlg
         dlg.show()
 
+    def _ask_unsaved(self) -> CloseChoice:
+        """Ask what to do with unsaved edits (a seam: tests replace it)."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Kerf")
+        box.setText("This project has unsaved changes.")
+        box.setStandardButtons(
+            QMessageBox.StandardButton.Save
+            | QMessageBox.StandardButton.Discard
+            | QMessageBox.StandardButton.Cancel
+        )
+        box.setDefaultButton(QMessageBox.StandardButton.Save)
+        box.setEscapeButton(QMessageBox.StandardButton.Cancel)
+        result = box.exec()
+        if result == QMessageBox.StandardButton.Save:
+            return CloseChoice.SAVE
+        if result == QMessageBox.StandardButton.Discard:
+            return CloseChoice.DISCARD
+        return CloseChoice.CANCEL
+
+    def _ask_close_during_job(self) -> bool:
+        """True when the user agrees to stop the running job by closing (a seam)."""
+        answer = QMessageBox.question(
+            self,
+            "Kerf",
+            "A job is running. Closing stops it. Close anyway?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def _save_for_close(self) -> bool:
+        """Run the normal save; True only if the project is clean afterwards."""
+        self.save_dialog()
+        return self.undo_stack.isClean()
+
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        if self.machine_panel.job_active() and not self._ask_close_during_job():
+            event.ignore()
+            return
+        discard = False
+        if not self.undo_stack.isClean():
+            choice = self._ask_unsaved()
+            if choice is CloseChoice.CANCEL or (
+                choice is CloseChoice.SAVE and not self._save_for_close()
+            ):
+                event.ignore()
+                return
+            discard = choice is CloseChoice.DISCARD
         if self.batch_window is not None:
             self.batch_window.close()
-        if self.undo_stack.isClean():
-            self.autosave.discard(self.path)  # a normal close of saved work leaves nothing
-        else:
-            self.autosave.flush()  # unsaved edits stay recoverable
+        if discard or self.undo_stack.isClean():
+            self.autosave.discard(self.path)  # saved or deliberately dropped: nothing to recover
         self.autosave.stop()
         self.machine_panel.shutdown()
         super().closeEvent(event)

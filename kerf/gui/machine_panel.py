@@ -245,6 +245,10 @@ class MachinePanel(QWidget):
         c = self.controller
         return c.state if c is not None else None
 
+    def job_active(self) -> bool:
+        """A job is RUNNING or PAUSED."""
+        return self._state() in _BUSY
+
     def _sync(self) -> None:
         state = self._state()
         connected = state in _CONNECTED

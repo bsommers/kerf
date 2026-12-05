@@ -60,3 +60,14 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
         if row:
             parts = ", ".join(f"{n} {o}" for o, n in sorted(row.items()))
             terminalreporter.write_line(f"{tier}: {parts}")
+
+
+@pytest.fixture(autouse=True)
+def _no_modal_close_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows closed by fixtures must never block on a modal: default to Discard / close anyway."""
+    import sys
+
+    mod = sys.modules.get("kerf.gui.main_window")
+    if mod is not None:
+        monkeypatch.setattr(mod.MainWindow, "_ask_unsaved", lambda _s: mod.CloseChoice.DISCARD)
+        monkeypatch.setattr(mod.MainWindow, "_ask_close_during_job", lambda _s: True)

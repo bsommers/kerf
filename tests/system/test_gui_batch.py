@@ -451,9 +451,7 @@ def test_no_offer_when_the_saved_file_is_newer_or_nothing_was_autosaved(
 
 
 @pytest.mark.case("D-07")
-def test_normal_close_cleans_up_but_dirty_close_keeps_the_autosave(
-    qtbot: QtBot, tmp_path: Path
-) -> None:
+def test_normal_close_cleans_up_the_autosave(qtbot: QtBot, tmp_path: Path) -> None:
     clean, _ = _window(qtbot, tmp_path / "a")
     project = tmp_path / "c.kerf"
     save_project(simple_doc(), AssetStore(), project)
@@ -466,7 +464,7 @@ def test_normal_close_cleans_up_but_dirty_close_keeps_the_autosave(
 
     dirty, _ = _window(qtbot, tmp_path / "b")
     dirty.editor.add_shapes(simple_doc().shapes)
-    dirty.close()  # unsaved edits: flushed and kept for recovery
+    dirty.autosave.flush()
     assert (dirty.ctx.data_dir / "autosave" / "untitled.kerf").is_file()
 
 
@@ -590,3 +588,140 @@ def test_dock_batch_line_hides_when_the_machine_disconnects(qtbot: QtBot, tmp_pa
     _run_and_wait(qtbot, bw)
     assert shown == [True, False]
     assert label.isHidden()
+
+
+# ------------------------------------------------------------------- close prompts (UI-11)
+
+
+class _CloseProbe:
+    """Records prompts and machine-panel shutdown; answers the close dialogs from a script."""
+
+    def __init__(self, win: MainWindow, monkeypatch: pytest.MonkeyPatch) -> None:
+        from kerf.gui.main_window import CloseChoice
+
+        self.choice = CloseChoice.DISCARD
+        self.job_answer = False
+        self.unsaved_asked = 0
+        self.job_asked = 0
+        self.shutdowns = 0
+        monkeypatch.setattr(win, "_ask_unsaved", self._unsaved)
+        monkeypatch.setattr(win, "_ask_close_during_job", self._job)
+        monkeypatch.setattr(win.machine_panel, "shutdown", self._shutdown)
+
+    def _unsaved(self) -> object:
+        self.unsaved_asked += 1
+        return self.choice
+
+    def _job(self) -> bool:
+        self.job_asked += 1
+        return self.job_answer
+
+    def _shutdown(self) -> None:
+        self.shutdowns += 1
+
+
+def _dirty_window(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[MainWindow, _CloseProbe]:
+    win, _ = _window(qtbot, tmp_path)
+    probe = _CloseProbe(win, monkeypatch)
+    win.editor.add_shapes(simple_doc().shapes)
+    win.autosave.flush()
+    assert (win.ctx.data_dir / "autosave" / "untitled.kerf").is_file()
+    return win, probe
+
+
+@pytest.mark.case("UI-11")
+def test_close_clean_does_not_prompt(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    win, _ = _window(qtbot, tmp_path)
+    probe = _CloseProbe(win, monkeypatch)
+    assert win.close()
+    assert probe.unsaved_asked == 0 and probe.job_asked == 0 and probe.shutdowns == 1
+
+
+@pytest.mark.case("UI-11")
+def test_close_save_writes_the_project_and_closes(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from kerf.gui.main_window import CloseChoice
+
+    win, probe = _dirty_window(qtbot, tmp_path, monkeypatch)
+    probe.choice = CloseChoice.SAVE
+    target = tmp_path / "out.kerf"
+    monkeypatch.setattr(
+        "kerf.gui.main_window.QFileDialog.getSaveFileName", lambda *_a, **_k: (str(target), "")
+    )
+    assert win.close()
+    assert target.is_file() and load_project(target)[0] == win.service.document
+    assert probe.shutdowns == 1
+    assert not list((win.ctx.data_dir / "autosave").glob("*.kerf"))
+
+
+@pytest.mark.case("UI-11")
+def test_close_save_cancelled_keeps_the_window_open(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from kerf.gui.main_window import CloseChoice
+
+    win, probe = _dirty_window(qtbot, tmp_path, monkeypatch)
+    probe.choice = CloseChoice.SAVE
+    monkeypatch.setattr(
+        "kerf.gui.main_window.QFileDialog.getSaveFileName", lambda *_a, **_k: ("", "")
+    )
+    assert not win.close()
+    assert win.isVisible() and probe.shutdowns == 0
+    assert win.autosave._periodic.isActive()
+    assert (win.ctx.data_dir / "autosave" / "untitled.kerf").is_file()
+
+
+@pytest.mark.case("UI-11")
+def test_close_discard_drops_the_autosave(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    win, probe = _dirty_window(qtbot, tmp_path, monkeypatch)
+    assert win.close()
+    assert probe.unsaved_asked == 1 and probe.shutdowns == 1
+    assert not list((win.ctx.data_dir / "autosave").glob("*"))
+
+
+@pytest.mark.case("UI-11")
+def test_close_cancel_changes_nothing(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from kerf.gui.main_window import CloseChoice
+
+    win, probe = _dirty_window(qtbot, tmp_path, monkeypatch)
+    probe.choice = CloseChoice.CANCEL
+    batch = win.open_batch_window()
+    assert not win.close()
+    assert win.isVisible() and probe.shutdowns == 0
+    assert win.autosave._periodic.isActive()
+    assert win.batch_window is batch and batch.isVisible()
+    assert (win.ctx.data_dir / "autosave" / "untitled.kerf").is_file()
+
+
+@pytest.mark.case("UI-11")
+def test_close_during_a_job_answered_no_keeps_everything(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    win, _ = _window(qtbot, tmp_path)
+    probe = _CloseProbe(win, monkeypatch)
+    monkeypatch.setattr(win.machine_panel, "job_active", lambda: True)
+    probe.job_answer = False
+    assert not win.close()
+    assert probe.job_asked == 1 and probe.shutdowns == 0
+    assert win.isVisible() and win.autosave._periodic.isActive()
+
+
+@pytest.mark.case("UI-11")
+def test_close_during_a_job_answered_yes_closes(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    win, _ = _window(qtbot, tmp_path)
+    probe = _CloseProbe(win, monkeypatch)
+    monkeypatch.setattr(win.machine_panel, "job_active", lambda: True)
+    probe.job_answer = True
+    assert win.close()
+    assert probe.job_asked == 1 and probe.shutdowns == 1
