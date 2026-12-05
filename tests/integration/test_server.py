@@ -19,7 +19,15 @@ from kerf.core.errors import KerfError
 from kerf.grbl.controller import ControllerState
 from kerf.server.server import Server, ServerOptions, runtime_dir
 from tests.support.appkit import FakeFarm, make_ctx, run_cli, write_project
-from tests.support.serverkit import SAFE, Rig, motion_lines, needs_unix, slow_doc, wait_until
+from tests.support.serverkit import (
+    SAFE,
+    Rig,
+    motion_lines,
+    needs_peercred,
+    needs_unix,
+    slow_doc,
+    wait_until,
+)
 from tests.support.timebox import timebox  # noqa: F401  (autouse fixture)
 
 pytestmark = needs_unix
@@ -41,6 +49,7 @@ def _mode(p: Path) -> int:
 # ---------------------------------------------------------------------- SV-01
 
 
+@needs_peercred
 @pytest.mark.case("SV-01")
 def test_submit_queue_check_confirm_runs_to_idle(rig: Rig) -> None:
     with rig.unix() as c:
@@ -118,6 +127,7 @@ def test_cli_status_over_tcp_with_token_file(rig: Rig) -> None:
     assert "machine:" in out
 
 
+@needs_peercred
 @pytest.mark.case("SV-01")
 def test_cli_confirm_asks_three_questions_then_runs(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
@@ -230,6 +240,7 @@ def test_second_server_for_the_same_user_is_refused(rig: Rig) -> None:
 # ---------------------------------------------------------------------- SV-11
 
 
+@needs_peercred
 @pytest.mark.case("SV-11")
 def test_restart_clears_confirmations_and_marks_running_interrupted(tmp_path: Path) -> None:
     a = Rig(tmp_path, FakeFarm(time_scale=1.0))
@@ -264,6 +275,7 @@ def test_restart_clears_confirmations_and_marks_running_interrupted(tmp_path: Pa
 # ---------------------------------------------------------------------- SV-12
 
 
+@needs_peercred
 @pytest.mark.case("SV-12")
 def test_client_disconnect_mid_run_keeps_the_job_and_status_shows_progress(
     tmp_path: Path,

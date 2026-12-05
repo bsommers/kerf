@@ -26,6 +26,12 @@ from tests.support.appkit import FakeFarm, make_ctx, simple_doc, write_project
 
 HAS_UNIX = hasattr(socket, "AF_UNIX") and sys.platform != "win32"
 needs_unix = pytest.mark.skipif(not HAS_UNIX, reason="the server's Unix socket is POSIX-only")
+HAS_PEERCRED = HAS_UNIX and hasattr(socket, "SO_PEERCRED")
+# Confirm needs the peer's uid from SO_PEERCRED (Linux); elsewhere the server refuses every
+# confirm by design (A28), which test_confirm_is_refused_without_peer_credentials covers.
+needs_peercred = pytest.mark.skipif(
+    not HAS_PEERCRED, reason="confirm needs SO_PEERCRED peer credentials (Linux)"
+)
 LOOPBACK_V4 = "127.0.0.1"
 
 

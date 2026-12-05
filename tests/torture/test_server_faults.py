@@ -26,6 +26,7 @@ from tests.support.serverkit import (
     SAFE,
     Rig,
     confirm_detached,
+    needs_peercred,
     needs_unix,
     short_dir,
     slow_doc,
@@ -57,6 +58,7 @@ def _start_slow_job(r: Rig) -> str:
 # ---------------------------------------------------------------------- SV-09
 
 
+@needs_peercred
 @pytest.mark.case("SV-09")
 def test_tcp_stop_during_a_run_safe_stops_with_the_laser_off_last(tmp_path: Path) -> None:
     r = Rig(tmp_path, FakeFarm(time_scale=1.0))
@@ -77,6 +79,7 @@ def test_tcp_stop_during_a_run_safe_stops_with_the_laser_off_last(tmp_path: Path
         r.close()
 
 
+@needs_peercred
 @pytest.mark.case("SV-09")
 def test_stop_clears_waiting_confirmations(tmp_path: Path) -> None:
     r = Rig(tmp_path, FakeFarm(time_scale=1.0))
@@ -94,6 +97,7 @@ def test_stop_clears_waiting_confirmations(tmp_path: Path) -> None:
         r.close()
 
 
+@needs_peercred
 @pytest.mark.case("SV-09")
 def test_alarm_clears_confirmations(tmp_path: Path) -> None:
     r = Rig(tmp_path, FakeFarm(time_scale=1.0, faults=FakeFaults(alarm_after_s=2.0)))
@@ -113,6 +117,7 @@ def test_alarm_clears_confirmations(tmp_path: Path) -> None:
         r.close()
 
 
+@needs_peercred
 @pytest.mark.case("SV-09")
 def test_confirmation_expires_while_the_machine_is_busy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -136,6 +141,7 @@ def test_confirmation_expires_while_the_machine_is_busy(
 # ---------------------------------------------------------------------- SV-10
 
 
+@needs_peercred
 @pytest.mark.case("SV-10")
 def test_sigterm_during_a_run_safe_stops_and_removes_socket_and_token(tmp_path: Path) -> None:
     r = Rig(tmp_path, FakeFarm(time_scale=1.0))
@@ -166,6 +172,7 @@ def test_sigterm_during_a_run_safe_stops_and_removes_socket_and_token(tmp_path: 
         r.close()
 
 
+@needs_peercred
 @pytest.mark.case("SV-10")
 def test_sigterm_to_a_kerf_server_process(tmp_path: Path) -> None:
     rt = short_dir(tmp_path)

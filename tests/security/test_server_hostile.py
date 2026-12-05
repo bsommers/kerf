@@ -32,6 +32,7 @@ from tests.support.serverkit import (
     SAFE,
     Rig,
     motion_lines,
+    needs_peercred,
     needs_unix,
     wait_until,
 )
@@ -344,6 +345,7 @@ def test_bad_submit_params_are_usage_errors(rig: Rig, params: dict[str, object])
         assert r["ok"] is False and r["error"]["code"] == "usage", r  # type: ignore[index]
 
 
+@needs_peercred
 @pytest.mark.case("SV-06")
 @pytest.mark.parametrize(
     "job", ["../../etc/passwd", "../" + "a" * 32, "A" * 32, "a" * 31, "", 7, None, ["x"]]
@@ -445,6 +447,7 @@ def test_idle_connections_time_out(rig: Rig, monkeypatch: pytest.MonkeyPatch) ->
 # ---------------------------------------------------------------------- SV-08
 
 
+@needs_peercred
 @pytest.mark.case("SV-08")
 def test_live_preflight_block_refuses_confirm_and_nothing_moves(tmp_path: Path) -> None:
     # $32=0 on the machine: the offline check (profile settings) passes, the live one blocks.
@@ -565,6 +568,7 @@ def test_real_process_with_ssh_environment_is_remote() -> None:
         child.wait()
 
 
+@needs_peercred
 @pytest.mark.case("SV-02")
 def test_confirm_from_an_ssh_session_is_refused_and_nothing_moves(rig: Rig) -> None:
     seen: list[int | None] = []
