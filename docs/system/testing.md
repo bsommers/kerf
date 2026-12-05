@@ -67,7 +67,7 @@ Manual, on the real A5 (Task 25). The checklist is [`checklists/hil.md`](../spec
 |---|---|---|
 | Emit 100k-segment vector job under 2 s | PERF-01 | perf |
 | Raster 200x200 mm @ 254 DPI: under 15 s, under 400 MB RSS (A12; R-06 matrix text says 500 MB) | R-06 | perf |
-| UI event-loop stall under 50 ms during a 50k-line stream with 5 Hz status (hard limit on Linux; report-only on the Windows/macOS CI runners via `KERF_UI04_REPORT_ONLY=1` until measured on real PCs) | UI-04 | perf |
+| UI event-loop stall under 50 ms during a 50k-line stream with 5 Hz status (hard limit in the full gate on the Linux build host; report-only on all GitHub CI runners via `KERF_UI04_REPORT_ONLY=1`; Windows/macOS still to be measured on real PCs) | UI-04 | perf |
 | Canvas pan/zoom with 5k shapes: p95 frame under 16 ms | UI-06 | perf |
 | Camera alignment residual 1.0 mm or better; rotary calibration +/-0.5 mm | - | hil |
 
