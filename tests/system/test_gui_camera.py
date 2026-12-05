@@ -97,7 +97,12 @@ def test_wizard_lens_and_alignment_flow(qtbot: QtBot, tmp_path: Path) -> None:
     dock.service._factory = lambda _k: FileCamera([FIXTURES / "targets.png"], loop=True)
     wiz.service.save_lens(dock.service.calibration().lens)  # type: ignore[arg-type]
     dock.service.start()
-    qtbot.waitUntil(lambda: dock.service.latest_frame() is not None, timeout=5000)
+
+    def _targets_frame() -> bool:  # the last chessboard frame stays cached until replaced
+        f = dock.service.latest_frame()
+        return f is not None and f.shape[:2] == (480, 640)
+
+    qtbot.waitUntil(_targets_frame, timeout=5000)
     dock.service.stop()
     frame = dock.service.latest_frame()
     assert frame is not None

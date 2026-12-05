@@ -12,3 +12,4 @@ htmlcov/
 .hypothesis/
 site/
 build/
+.claude/

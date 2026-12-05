@@ -181,7 +181,8 @@ def test_escape_cancels_a_path_in_progress(qtbot: QtBot, tmp_path: Path) -> None
     QTest.keyClick(win.canvas.view, Qt.Key.Key_Return)
     assert _shapes(win) == []
     assert all(it.scene() is win.scene for it in win.scene.items_by_id.values())
-    assert len(win.scene.items()) == 0  # the rubber-band overlay is gone too
+    left = [it for it in win.scene.items() if it is not win.scene.background_item]
+    assert left == []  # the rubber-band overlay is gone too (the camera overlay stays)
 
 
 # ------------------------------------------------------------------ select / move
