@@ -458,7 +458,7 @@ verify.sh**, run from checklist `checklists/hil.md`). Markers are registered in 
 | L-04 | happy | `kerf run --port fake://` completes job against FakeGrbl; exit 0 | as stated | system |
 | L-05 | negative | bad project path, invalid unit in `--origin-offset 1furlong`, unknown machine id → exit 1 with one-line error, no traceback | as stated | system |
 | L-06 | parity | `test_surface_parity`: every registry command in GUI+CLI per table | pass | unit |
-| B-01 | happy | batch 2 jobs × 2 copies, prompts auto-continue → 4 runs; state file lists 4 | as stated | integration |
+| B-01 | happy | batch 2 jobs × 2 copies, prompts auto-continue → 4 runs; state file lists 4; an operator pause before every copy after the first even without file prompts (owner decision 2026-12-05) | as stated | integration |
 | B-02 | resume | fail at job 2 copy 1 (fake error) → state shows 2 completed; `--resume` runs remaining 2 only | as stated | integration |
 | B-03 | negative | batch project path escapes batch dir (`../x.kerf`, absolute), missing file, schema 2, copies 0 | rejected before any motion | integration/security |
 | B-04 | resume guard | batch file edited after partial run → resume refused (sha mismatch) | as stated | integration |

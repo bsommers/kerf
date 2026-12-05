@@ -16,6 +16,7 @@ import pytest
 from PySide6.QtWidgets import QTableWidgetItem
 from pytestqt.qtbot import QtBot
 
+from kerf.app.batch import BETWEEN_COPIES
 from kerf.app.batch_draft import BatchDraft
 from kerf.core.assets import AssetStore
 from kerf.core.project import load_project, save_project
@@ -115,7 +116,9 @@ def test_gui_batch_two_jobs_two_copies_run_four_times_with_prompts(
     assert dlg.errors == []
     report = bw.report
     assert report is not None and report.executed == 4 and not report.aborted
-    assert dlg.prompts == ["Load blank", "Load blank"]  # the operator checkpoint before a.kerf
+    assert len(dlg.prompts) == 4  # a.kerf's prompt, then a pause before every later copy
+    assert "Load blank" in dlg.prompts[0] and BETWEEN_COPIES not in dlg.prompts[0]
+    assert all(BETWEEN_COPIES in m for m in dlg.prompts[1:])
     assert asked == [1]  # the safety questions: once per batch, not once per copy
     assert _state(path)["completed"] == [[0, 0], [0, 1], [1, 0], [1, 1]]
     # four complete runs on the (single) fake machine: every job opens and closes laser-safe

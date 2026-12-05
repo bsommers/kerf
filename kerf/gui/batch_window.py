@@ -4,9 +4,10 @@ The window is widgets only. The list model is :class:`kerf.app.batch_draft.Batch
 uses the same ``BatchRunner`` as ``kerf batch``, so every copy goes through
 ``JobService.start``. The safety questions are asked once, when the batch starts (the CLI's
 ``--confirm-safety`` equivalent); ``BatchRunner`` re-acknowledges for each copy because the
-controller uses the acknowledgement up with every job. The modal prompt between copies is the
-operator checkpoint: ``BatchRunner`` calls it on the worker thread, which waits here while a
-modal question is shown on the GUI thread; "No" stops the batch at the copy boundary.
+controller uses the acknowledgement up with every job. ``BatchRunner`` always pauses before
+every copy after the first (owner decision), and that modal question is the operator
+checkpoint: ``BatchRunner`` calls it on the worker thread, which waits here while a modal
+question is shown on the GUI thread; "No" stops the batch at the copy boundary.
 """
 
 from __future__ import annotations

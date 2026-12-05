@@ -13,7 +13,8 @@ from typing import Any
 
 import pytest
 
-from kerf.app.batch import BatchRunner, load_batch
+from kerf.app import commands
+from kerf.app.batch import BETWEEN_COPIES, BatchRunner, load_batch
 from kerf.app.services import JobService, MachineFault, MachineSession
 from kerf.core.errors import BatchError, SafetyAckRequired
 from tests.support.appkit import FakeFarm, make_ctx, run_cli, simple_doc, write_project
@@ -102,7 +103,14 @@ def test_two_jobs_two_copies_run_four_times_with_prompts(tmp_path: Path, rig_fac
     prompts: list[str] = []
     report = r.runner(path, lambda m: prompts.append(m) or True).run()
     assert r.emitter.runs == 4 and not report.aborted
-    assert prompts == ["Load blank", "Load blank"]
+    # The file's prompt on a.kerf, and an operator pause before every copy after the first.
+    pause = BETWEEN_COPIES
+    assert prompts == [
+        "Job 1, copy 1 of 2.\nLoad blank",
+        f"Job 1, copy 2 of 2.\nLoad blank\n{pause}",
+        f"Job 2, copy 1 of 2.\n{pause}",
+        f"Job 2, copy 2 of 2.\n{pause}",
+    ]
     assert _state(path)["completed"] == [[0, 0], [0, 1], [1, 0], [1, 1]]
     assert r.farm.sent() == GOOD * 4  # each copy fully finished before the next began
     assert _state(path)["batch_sha256"]
@@ -245,7 +253,9 @@ def test_state_write_is_atomic_and_shaped(tmp_path: Path, rig_factory: Any) -> N
 
 
 @pytest.mark.case("B-01")
-def test_batch_via_cli_with_real_gcode(tmp_path: Path) -> None:
+def test_batch_via_cli_with_real_gcode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(commands, "_tty_prompt", lambda m: asked.append(m) or True)
     pytest.importorskip("kerf.gcode.emit")
     pytest.importorskip("kerf.gcode.preflight")
     path = _batch_dir(tmp_path, [("a.kerf", 2, "")])
@@ -254,8 +264,41 @@ def test_batch_via_cli_with_real_gcode(tmp_path: Path) -> None:
     code, _, err = run_cli(ctx, "--port", "fake://", "batch", "--confirm-safety", str(path))
     assert code == 0, err
     assert _state(path)["completed"] == [[0, 0], [0, 1]]
+    assert len(asked) == 1 and BETWEEN_COPIES in asked[0]  # the pause before copy 2
     # unattended resume of a finished batch changes nothing and exits 0
     code, _, err = run_cli(
         ctx, "--port", "fake://", "batch", "--confirm-safety", "--resume", str(path)
     )
     assert code == 0, err
+
+
+@pytest.mark.case("B-01")
+def test_batch_always_pauses_between_copies_even_without_prompts(
+    tmp_path: Path, rig_factory: Any
+) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 3, "")])
+    r = rig_factory()
+    prompts: list[str] = []
+    report = r.runner(path, lambda m: prompts.append(m) or True).run()
+    assert r.emitter.runs == 3 and not report.aborted
+    assert len(prompts) == 2 and all(BETWEEN_COPIES in m for m in prompts)
+
+
+@pytest.mark.case("B-01")
+def test_declining_the_pause_stops_before_the_next_copy(tmp_path: Path, rig_factory: Any) -> None:
+    path = _batch_dir(tmp_path, [("a.kerf", 3, "")])
+    r = rig_factory()
+    report = r.runner(path, lambda _m: False).run()
+    assert report.aborted and r.emitter.runs == 1
+    assert _state(path)["completed"] == [[0, 0]]
+
+
+@pytest.mark.case("B-01")
+def test_unattended_cli_batch_stops_after_the_first_copy(tmp_path: Path) -> None:
+    pytest.importorskip("kerf.gcode.emit")
+    pytest.importorskip("kerf.gcode.preflight")
+    path = _batch_dir(tmp_path, [("a.kerf", 2, "")])
+    ctx = make_ctx(tmp_path, FakeFarm())
+    code, out, err = run_cli(ctx, "--port", "fake://", "batch", "--confirm-safety", str(path))
+    assert code == 1 and "copy boundary" in out + err  # pytest stdin is not a terminal
+    assert _state(path)["completed"] == [[0, 0]]

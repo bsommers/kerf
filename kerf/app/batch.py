@@ -8,7 +8,7 @@ import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 
 from pydantic import Field, ValidationError
 
@@ -177,6 +177,27 @@ def load_batch(path: Path) -> Batch:
     return batch
 
 
+BETWEEN_COPIES: Final = (
+    "Before the next copy: the material is placed, the work area is clear, air assist is on, "
+    "and you are watching the laser."
+)
+
+
+def between_copies_message(
+    prompt: str | None, job_index: int, copy_index: int, copies: int, *, pause: bool
+) -> str | None:
+    """The question asked before a copy, or ``None`` when the copy may start without one.
+
+    The first copy of a run needs no pause (the operator just started it) unless the batch
+    file asks for one; every later copy always gets one.
+    """
+    if not pause and prompt is None:
+        return None
+    where = f"Job {job_index + 1}, copy {copy_index + 1} of {copies}."
+    parts = [where] + ([prompt] if prompt else []) + ([BETWEEN_COPIES] if pause else [])
+    return "\n".join(parts)
+
+
 class BatchRunner:
     def __init__(
         self,
@@ -241,6 +262,7 @@ class BatchRunner:
         failed: dict[str, str] = {}
         report = BatchReport(sorted(done), failed=failed)
         self._write_state(batch, done, failed)
+        burned_any = False  # a copy already ran in this invocation
         for ji, job in enumerate(batch.jobs):
             snapshot: Pt | None = None
             first_in_run = True
@@ -249,7 +271,12 @@ class BatchRunner:
             for ci in range(job.spec.copies):
                 if (ji, ci) in done:
                     continue
-                if job.spec.prompt is not None and not self.prompt(job.spec.prompt):
+                # Owner decision 2026-12-05: always pause before every copy after the first,
+                # whatever the batch file says; the file's own prompt joins the same question.
+                message = between_copies_message(
+                    job.spec.prompt, ji, ci, job.spec.copies, pause=burned_any
+                )
+                if message is not None and not self.prompt(message):
                     report.aborted = True
                     report.completed = sorted(done)
                     self._write_state(batch, done, failed)
@@ -273,6 +300,7 @@ class BatchRunner:
                     report.completed = sorted(done)
                     self._write_state(batch, done, failed)
                     raise
+                burned_any = True
                 done.add((ji, ci))
                 failed.pop(f"{ji}:{ci}", None)
                 report.executed += 1
