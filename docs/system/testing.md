@@ -31,7 +31,7 @@ Each matrix ID (for example `U-01`, `C-03`) is linked to a test with `@pytest.ma
 python scripts/matrix_coverage.py [--plan PATH] [--tests DIR] [--strict]
 ```
 
-It exits 1 for `case` markers whose ID is not in the plan, and with `--strict` also for uncovered IDs. `verify.sh` runs it without `--strict`; strict mode is to be enabled after Task 24. Plan §9 also describes a `tests/.expected_count` floor that fails the gate if the pytest count drops; that file is not implemented yet.
+It exits 1 for `case` markers whose ID is not in the plan, and with `--strict` also for uncovered IDs. `verify.sh` runs it without `--strict`. Strict mode stays off until the remaining uncovered IDs (hardware-only cases among them) are covered. Plan §9 also describes a `tests/.expected_count` floor that fails the gate if the pytest count drops; that file is not implemented yet.
 
 ## Network guard
 
@@ -67,7 +67,7 @@ Manual, on the real A5 (Task 25). The checklist is [`checklists/hil.md`](../spec
 |---|---|---|
 | Emit 100k-segment vector job under 2 s | PERF-01 | perf |
 | Raster 200x200 mm @ 254 DPI: under 15 s, under 400 MB RSS (A12; R-06 matrix text says 500 MB) | R-06 | perf |
-| UI event-loop stall under 50 ms during a 50k-line stream with 5 Hz status | UI-04 | perf |
+| UI event-loop stall under 50 ms during a 50k-line stream with 5 Hz status (hard limit on Linux; report-only on the Windows/macOS CI runners via `KERF_UI04_REPORT_ONLY=1` until measured on real PCs) | UI-04 | perf |
 | Canvas pan/zoom with 5k shapes: p95 frame under 16 ms | UI-06 | perf |
 | Camera alignment residual 1.0 mm or better; rotary calibration +/-0.5 mm | - | hil |
 

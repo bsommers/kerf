@@ -61,6 +61,9 @@ jobs:
 
       - name: Verify (lint, types, every tier, matrix coverage)
         run: scripts/verify.sh
+        env:
+          # UI-04 is a hard limit on Linux; on the shared Windows/macOS runners it is reported only.
+          KERF_UI04_REPORT_ONLY: ${{ runner.os != 'Linux' && '1' || '' }}
 
   bundle:
     name: bundle (${{ matrix.label }})

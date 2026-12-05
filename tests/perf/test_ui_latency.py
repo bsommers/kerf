@@ -8,6 +8,8 @@ longest gap between two event-loop turns.
 
 from __future__ import annotations
 
+import os
+import sys
 import threading
 import time
 from collections.abc import Iterable
@@ -130,5 +132,12 @@ def test_event_loop_stall_under_50ms_during_stream_status_and_ack_storm(
     assert running[0].handle.progress()[0] > 0
     stall_ms = (worst[0] - PROBE_MS / 1000.0) * 1000.0
     print(f"UI-04 max event-loop stall: {stall_ms:.1f} ms")
-    assert stall_ms < BUDGET_MS
+    if os.environ.get("KERF_UI04_REPORT_ONLY") == "1" and stall_ms >= BUDGET_MS:
+        # Owner decision 2026-12-05: CI's shared Windows/macOS runners report UI-04 without
+        # failing until it is measured on real Windows/macOS PCs; Linux CI and the build host
+        # keep the hard budget. The other checks below still apply.
+        # Straight to the real stdout, past pytest's capture, so it shows in the CI log.
+        print(f"UI-04 OVER BUDGET (report only): {stall_ms:.1f} ms", file=sys.__stdout__)
+    else:
+        assert stall_ms < BUDGET_MS
     assert win.console.line_count() <= MAX_LINES
