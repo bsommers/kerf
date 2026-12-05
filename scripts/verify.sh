@@ -28,7 +28,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-for t in "${tiers[@]}"; do
+# ${arr[@]+...}: an empty array is an unbound variable under `set -u` on bash 3.2 (macOS).
+for t in ${tiers[@]+"${tiers[@]}"}; do
   [[ "$t" == hil ]] && { echo "verify.sh: hil runs manually (checklists/hil.md), not here" >&2; exit 2; }
   [[ " ${ALL_TIERS[*]} " == *" $t "* ]] || { echo "verify.sh: unknown tier: $t" >&2; exit 2; }
 done

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import sys
 import time
 from pathlib import Path
 
@@ -39,7 +40,12 @@ def test_locked_by_other_connection(tmp_path: Path) -> None:
 
 
 @pytest.mark.case("M-08")
-@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="chmod does not make a directory read-only on Windows"
+)
+@pytest.mark.skipif(
+    getattr(os, "geteuid", lambda: 1)() == 0, reason="root ignores directory permissions"
+)
 def test_read_only_directory(tmp_path: Path) -> None:
     d = tmp_path / "ro"
     d.mkdir()

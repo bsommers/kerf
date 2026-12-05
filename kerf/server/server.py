@@ -647,7 +647,7 @@ class Server:
             st = path.lstat()
             if not stat.S_ISSOCK(st.st_mode):
                 raise KerfError(f"{path.name} exists and is not a socket")
-            probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)  # type: ignore[attr-defined,unused-ignore]
             try:
                 probe.settimeout(1.0)
                 probe.connect(str(path))
@@ -657,7 +657,7 @@ class Server:
                 raise KerfError("a kerf server is already running for this user")
             finally:
                 probe.close()
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)  # type: ignore[attr-defined,unused-ignore]
         old = os.umask(0o177)
         try:
             s.bind(str(path))

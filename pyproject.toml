@@ -39,6 +39,10 @@ dev = [
     "ruff>=0.5",
     "mypy>=1.10",
 ]
+# Release bundles only (CI tag builds): uv sync --locked --group build
+build = [
+    "pyinstaller>=6.10",
+]
 # Site build only (not installed by default): uv run --only-group docs zensical serve
 docs = [
     "zensical>=0.1.5",

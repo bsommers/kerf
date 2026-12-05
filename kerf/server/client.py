@@ -32,7 +32,7 @@ class ServerClient:
     def unix(cls, path: Path, timeout: float = DEFAULT_TIMEOUT_S) -> ServerClient:
         if not hasattr(socket, "AF_UNIX"):
             raise KerfError("Unix sockets are not available on this platform; use --tcp")
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)  # type: ignore[attr-defined,unused-ignore]
         try:
             s.settimeout(5.0)
             s.connect(str(path))

@@ -1,0 +1,10 @@
+# Byte-exact fixtures on every OS: goldens, fixtures and scripts keep LF on Windows checkouts.
+* text=auto eol=lf
+*.kerf binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.sqlite binary
+*.pdf binary

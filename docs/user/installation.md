@@ -1,7 +1,7 @@
 # Installation
 
-!!! info "Status: partly available"
-    You can clone the repository and run `uv sync` today (Task 1). The Linux install script is implemented (Task 27). Packaged installers for each operating system are **planned** (Task 24); until then you work from a source checkout.
+!!! info "Status: available"
+    You can clone the repository and run `uv sync` today (Task 1). The Linux install script is implemented (Task 27). CI builds a PyInstaller bundle for Linux, Windows and macOS on every version tag (Task 24); see [Packaged builds](#packaged-builds-from-ci).
 
 ## Requirements
 
@@ -93,20 +93,56 @@ Kerf talks to the laser through a serial port. Set this up once per computer.
     sudo usermod -aG dialout $USER
     ```
 
-    Many hobby lasers appear as `/dev/ttyUSB0`.
+    Many hobby lasers appear as `/dev/ttyUSB0`. Check with `groups` that `dialout` is listed. Alternatively install the udev rule with `sudo scripts/install.sh --udev` (see above): it gives CH340 and CP210x adapters group `dialout`, mode `0660` and a `/dev/kerf-laser` symlink. Some distributions use `uucp` instead of `dialout`; use whichever group owns the device (`ls -l /dev/ttyUSB0`).
 
 === "Windows"
 
-    Many diode-laser controllers use a CH340 USB-serial chip. If the board does not appear as a COM port in Device Manager, install the CH340 driver from the chip vendor, then reconnect the USB cable.
+    Many diode-laser controllers use a CH340 USB-serial chip. Windows 10 and 11 usually install a driver for it automatically. If the board does not appear as a COM port under Ports (COM & LPT) in Device Manager, or shows a warning icon, install the CH340 driver (CH341SER) from the chip vendor, then reconnect the USB cable. Kerf lists the COM port by name (for example `COM3`).
 
 === "macOS"
 
-    The camera features will need camera permission. macOS asks the first time Kerf opens a camera. If you dismissed the prompt, allow it under System Settings, Privacy and Security, Camera.
+    Recent macOS versions include a driver for CP210x and most CH340 adapters. If the port does not appear as `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial*`, install the vendor driver for your adapter and allow its system extension under System Settings, Privacy and Security. Use the `cu.` device, not `tty.`.
 
 Kerf ranks CH340 and CP210x ports first in the Machine dock port list.
 
-## Packaged builds (planned)
+## Camera permission
 
-Task 24 plans a PyInstaller build per operating system, produced by CI on tagged releases. The install notes for it will live in this guide once the builds exist.
+=== "macOS"
+
+    macOS asks the first time Kerf opens a camera. If you dismissed the prompt, allow it under System Settings, Privacy and Security, Camera. For the unsigned bundle the permission is tied to the app you launched; if you move or replace the bundle, macOS may ask again.
+
+=== "Windows"
+
+    Under Settings, Privacy and security, Camera, turn on "Let desktop apps access your camera".
+
+=== "Linux"
+
+    Your user needs access to `/dev/video*`, normally through the `video` group: `sudo usermod -aG video $USER`, then log out and back in.
+
+## Packaged builds from CI
+
+Every `v*` tag makes the CI workflow build one bundle per operating system with PyInstaller (`packaging/kerf.spec`). Each bundle holds both commands: `kerf` (command line) and `kerf-gui` (the window). Nothing is published as a release and no secrets are used; the bundles are workflow artifacts.
+
+To get them:
+
+1. Open the repository's Actions tab and pick the CI run for the tag.
+2. Download `kerf-linux`, `kerf-windows` or `kerf-macos` from the Artifacts list. Artifacts are kept for 30 days.
+3. Unpack the archive and run `kerf --version` to check it, then `kerf-gui` to open the window.
+
+To build one yourself from a checkout (the bundle is for the operating system you build on):
+
+```bash
+uv sync --locked --group build
+uv run --group build pyinstaller --noconfirm --distpath dist --workpath build/pyinstaller packaging/kerf.spec
+dist/kerf/kerf --version
+```
+
+The bundles are **not signed or notarized**:
+
+- **macOS:** Gatekeeper blocks an unsigned app downloaded from the internet ("cannot be opened because the developer cannot be verified"). Remove the quarantine flag once, after you have checked where the file came from: `xattr -dr com.apple.quarantine kerf`. Alternatively, Control-click `kerf-gui`, choose Open, and confirm.
+- **Windows:** SmartScreen may warn "Windows protected your PC". Choose More info, then Run anyway, if you trust the source.
+- **Linux:** make sure the files are executable (`chmod +x kerf kerf-gui`) if your archive tool dropped the mode. The bundle needs the system graphics libraries Qt uses (`libegl1`, `libxkbcommon0`, `libxcb-cursor0` on Debian and Ubuntu).
+
+The CI workflow also runs `scripts/verify.sh` on Ubuntu, Windows and macOS for every push and pull request, so the golden G-code is compared on all three.
 
 Next: [Getting started](getting-started.md).

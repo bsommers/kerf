@@ -31,7 +31,7 @@
 | 21 | Camera | 16, 13 | done |
 | 22 | Registration (GUI dialog) | 18, 21 | done |
 | 23 | Batch window and workflow polish | 15, 18 | planned |
-| 24 | Packaging and CI on 3 OSes | 23 | planned |
+| 24 | Packaging and CI on 3 OSes | 23 | done (first 3-OS CI run pending) |
 | 25 | Hardware-in-the-loop acceptance (owner, real A5) | 24 | planned |
 | 26 | Headless job server (`kerf server`, A28) | 15 | done |
 | 27 | Linux installer and systemd user unit (A29) | 26 | done |
