@@ -131,17 +131,80 @@ def check_bind(addr: str) -> str:
     return str(ip)
 
 
-def peer_uid(conn: socket.socket) -> int | None:
-    """The uid of a Unix-socket peer (``SO_PEERCRED``), or ``None`` where it is unavailable."""
+def peer_cred(conn: socket.socket) -> tuple[int, int] | None:
+    """``(pid, uid)`` of a Unix-socket peer (``SO_PEERCRED``), or ``None`` where unavailable."""
     opt = getattr(socket, "SO_PEERCRED", None)
     if opt is None:
         return None
     try:
         raw = conn.getsockopt(socket.SOL_SOCKET, opt, struct.calcsize("3i"))
-        _pid, uid, _gid = struct.unpack("3i", raw)
+        pid, uid, _gid = struct.unpack("3i", raw)
     except (OSError, struct.error):
         return None
-    return int(uid)
+    return int(pid), int(uid)
+
+
+def peer_uid(conn: socket.socket) -> int | None:
+    """The uid of a Unix-socket peer, or ``None`` where it is unavailable."""
+    cred = peer_cred(conn)
+    return None if cred is None else cred[1]
+
+
+# Environment variables that mark a process started from a remote login.
+REMOTE_ENV: Final = ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY")
+# Ancestor process names that mean the operator may not be at the machine: remote-login
+# daemons, and terminal multiplexers (a local tmux or screen session can be attached over SSH).
+REMOTE_PARENTS: Final = frozenset(
+    {"sshd", "sshd-session", "sshd-auth", "dropbear", "mosh-server", "tmux", "screen"}
+)
+_MAX_ANCESTORS: Final = 64
+
+
+def _proc_stat(proc: Path, pid: int) -> tuple[str, int] | None:
+    """``(comm, ppid)`` from ``/proc/PID/stat``; comm may hold spaces and parentheses."""
+    try:
+        raw = (proc / str(pid) / "stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    lo, hi = raw.find("("), raw.rfind(")")
+    if lo < 0 or hi < lo:
+        return None
+    rest = raw[hi + 1 :].split()
+    try:
+        return raw[lo + 1 : hi], int(rest[1])
+    except (IndexError, ValueError):
+        return None
+
+
+def remote_session_reason(pid: int | None, proc: Path = Path("/proc")) -> str | None:
+    """Why a confirm from ``pid`` may come from someone away from the machine, or ``None``.
+
+    Fails closed: an unknown pid or an unreadable ``/proc`` is a reason. This stops a confirm
+    typed in an SSH session (directly, or in a tmux/screen session that may be attached from
+    one); a same-user process that deliberately hides its origin is not something a uid check
+    can stop, and the docs say so.
+    """
+    if pid is None or pid <= 0:
+        return "the confirming process could not be identified"
+    try:
+        env = (proc / str(pid) / "environ").read_bytes()
+    except OSError:
+        return "the confirming process could not be inspected"
+    names = {item.split(b"=", 1)[0].decode("utf-8", "replace") for item in env.split(b"\0") if item}
+    for name in REMOTE_ENV:
+        if name in names:
+            return f"it was typed in an SSH session ({name} is set)"
+    cur, seen = pid, 0
+    while cur > 1 and seen < _MAX_ANCESTORS:
+        st = _proc_stat(proc, cur)
+        if st is None:
+            return "the confirming process's parents could not be inspected"
+        comm, ppid = st
+        base = comm.split(":", 1)[0].strip()  # "tmux: server", "sshd: user@pts/0"
+        if base in REMOTE_PARENTS:
+            return f"it runs under {base}, which may be reached from another computer"
+        cur, seen = ppid, seen + 1
+    return None
 
 
 def own_uid() -> int | None:
@@ -506,6 +569,7 @@ class _Client:
     kind: str
     authed: bool
     peer: int | None = None
+    pid: int | None = None
     thread: threading.Thread | None = field(default=None, repr=False)
 
 
@@ -516,6 +580,8 @@ class Server:
         self.options.bind = check_bind(self.options.bind)
         self.runtime = runtime_dir(ctx)
         self.socket_path = self.runtime / SOCKET_NAME
+        # Test seam: the suite itself may run over SSH, so tests replace this check.
+        self.remote_check: Callable[[int | None], str | None] = remote_session_reason
         self.token_path = self.runtime / TOKEN_NAME
         self.jobs = JobQueue(queue_dir(ctx))
         self.worker = MachineWorker(ctx, self.jobs)
@@ -674,13 +740,14 @@ class Server:
         conn.close()
 
     def _admit(self, conn: socket.socket, kind: str) -> None:
-        peer = peer_uid(conn) if kind == "unix" else None
+        cred = peer_cred(conn) if kind == "unix" else None
+        pid, peer = cred if cred is not None else (None, None)
         me = own_uid()
         if kind == "unix" and peer is not None and me is not None and peer != me:
             log.warning("refused a Unix-socket client with another uid")
             self._refuse(conn, "safety", "this server belongs to another user")
             return
-        client = _Client(conn, kind, authed=kind == "unix", peer=peer)
+        client = _Client(conn, kind, authed=kind == "unix", peer=peer, pid=pid)
         with self._lock:
             if self._closing.is_set():
                 refuse: str | None = "the server is shutting down"
@@ -903,6 +970,12 @@ class Server:
             raise SafetyRefused(
                 "confirm is accepted only on the local Unix socket from the server's own user"
             )
+        why = self.remote_check(client.pid)
+        if why is not None:
+            log.warning("refused a confirm: %s", why)
+            raise SafetyRefused(
+                f"confirm refused: {why}. Confirm in a terminal opened at the laser's computer"
+            )
         safety = params.get("safety")
         if not isinstance(safety, dict) or any(safety.get(k) is not True for k in SAFETY_KEYS):
             raise SafetyRefused("confirm needs eyewear, air_assist and fire_watch all answered yes")
@@ -959,7 +1032,9 @@ __all__ = [
     "ServerOptions",
     "check_bind",
     "may_confirm",
+    "peer_cred",
     "peer_uid",
+    "remote_session_reason",
     "run_until_signal",
     "runtime_dir",
 ]

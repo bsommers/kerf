@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import json
+import os
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -72,7 +75,10 @@ class Rig:
         self.runtime_base = runtime or short_dir(tmp_path)
         self.ctx.runtime_dir = self.runtime_base
         self.ctx.options.port = port
-        self.server = Server(self.ctx, ServerOptions(tcp_port=0 if tcp else None)).start()
+        self.server = Server(self.ctx, ServerOptions(tcp_port=0 if tcp else None))
+        # The suite may itself run in an SSH session; SSH refusal has its own tests.
+        self.server.remote_check = lambda _pid: None
+        self.server.start()
         self._n = 0
         if port is not None:  # the worker connects at start; wait so tests see the session
             assert wait_until(lambda: self.server.worker._session is not None, 15)
@@ -128,3 +134,45 @@ class Rig:
 
 
 SAFE = {"eyewear": True, "air_assist": True, "fire_watch": True}
+
+
+_DETACHED_CONFIRM = """
+import json, os, sys, time
+sock, job, out, safe = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
+first = os.getpid()
+if os.fork():
+    os._exit(0)
+os.setsid()
+end = time.monotonic() + 10
+while os.getppid() == first and time.monotonic() < end:
+    time.sleep(0.01)
+from kerf.server.client import ServerClient
+try:
+    with ServerClient.unix(sock, 30) as c:
+        res = {"ok": c.call("confirm", job=job, safety=safe)}
+except Exception as exc:  # reported to the test, not raised here
+    res = {"error": f"{type(exc).__name__}: {exc}"}
+tmp = out + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(res, f)
+os.replace(tmp, out)
+"""
+
+
+def confirm_detached(sock: Path, job: str, out: Path) -> dict[str, Any]:
+    """Confirm ``job`` from a detached process with no SSH environment or SSH ancestors.
+
+    A suite run over SSH would otherwise have its confirm refused (by design). The double fork
+    reparents the confirming process away from the remote login, which a same-user process can
+    always do, so this models a local terminal rather than defeating a real boundary.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SSH_")}
+    subprocess.run(
+        [sys.executable, "-c", _DETACHED_CONFIRM, str(sock), job, str(out), json.dumps(SAFE)],
+        env=env,
+        check=True,
+        timeout=30,
+    )
+    assert wait_until(out.exists, 30), "the detached confirm never reported"
+    res: dict[str, Any] = json.loads(out.read_text(encoding="utf-8"))
+    return res

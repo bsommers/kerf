@@ -18,7 +18,10 @@ A job starts only after `kerf server confirm JOB` on the machine itself:
 
 1. The command asks three questions on the terminal: are you wearing laser safety eyewear rated for this laser's wavelength, is air assist on, and will you stay at the machine and watch for fire until the job ends. Only the answer `yes` counts. There is no `--yes` option, and without a terminal the command refuses (exit 3).
 2. The answers go over the server's Unix socket. The server accepts `confirm` only there, and only from a process running as the same user as the server (checked with the kernel's peer credentials). A `confirm` over TCP is always refused, even with the right token.
-3. The server runs preflight with live machine facts. Any `block` issue refuses the job (exit 3) and nothing moves.
+3. The server also refuses a `confirm` typed in a remote session, so "at the machine" means in front of it. It looks at the confirming process: an SSH environment (`SSH_CONNECTION`, `SSH_CLIENT` or `SSH_TTY`), or a parent process that is an SSH server (`sshd`, `dropbear`, `mosh-server`) or a terminal multiplexer (`tmux`, `screen`, whose sessions can be attached from another computer), means refused. If it cannot inspect the process, it refuses too. Open a terminal on the laser computer's own screen and confirm there.
+4. The server runs preflight with live machine facts. Any `block` issue refuses the job (exit 3) and nothing moves.
+
+These checks stop a confirm from a remote login by mistake. They cannot stop someone who already has your account and deliberately starts the confirm from a detached process, so keep the account to yourself and treat every confirm as "I am watching the laser now".
 
 If the machine is busy, a confirmed job waits. The confirmation expires after 120 seconds, and an alarm, a disconnect, a `stop` or a server restart clears it. A job that was running when the server stopped is marked `interrupted` and is never resumed automatically.
 
@@ -93,6 +96,6 @@ One JSON object per line, UTF-8, at most 16 MiB per line. Request: `{"id": 1, "m
 | `preview` | `job`, `px_per_mm` (up to 10) | PNG as base64 |
 | `cancel` | `job` | |
 | `hold`, `stop` | none | Allowed for every authenticated client |
-| `confirm` | `job`, `safety` (`eyewear`, `air_assist`, `fire_watch`, all `true`) | Unix socket, same user only |
+| `confirm` | `job`, `safety` (`eyewear`, `air_assist`, `fire_watch`, all `true`) | Unix socket, same user, not from an SSH session or tmux/screen |
 
 Limits: 32 waiting jobs, 64 MiB per stored job, 16 clients at once, 8 clients that have not yet authenticated, and a 30-second idle timeout per connection.

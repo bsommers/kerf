@@ -22,7 +22,15 @@ from kerf.grbl.fake import FakeFaults
 from kerf.server.client import ServerClient
 from kerf.server.server import run_until_signal
 from tests.support.appkit import FakeFarm, write_project
-from tests.support.serverkit import SAFE, Rig, needs_unix, short_dir, slow_doc, wait_until
+from tests.support.serverkit import (
+    SAFE,
+    Rig,
+    confirm_detached,
+    needs_unix,
+    short_dir,
+    slow_doc,
+    wait_until,
+)
 from tests.support.timebox import timebox  # noqa: F401  (autouse fixture)
 
 pytestmark = needs_unix
@@ -179,7 +187,9 @@ def test_sigterm_to_a_kerf_server_process(tmp_path: Path) -> None:
             st = c.call("status")
             job = c.call("submit", project_b64=base64.b64encode(proj.read_bytes()).decode())["job"]
             assert wait_until(lambda: c.call("status")["machine"]["connected"], 15), st
-            assert c.call("confirm", job=job, safety=SAFE)["state"] == "running"
+            # A real server process applies the SSH-session check; confirm as a local terminal.
+            res = confirm_detached(sock, job, tmp_path / "confirm.json")
+            assert res.get("ok", {}).get("state") == "running", res
             assert c.call("status")["running"]["job"] == job
         time.sleep(0.5)
         proc.send_signal(signal.SIGTERM)

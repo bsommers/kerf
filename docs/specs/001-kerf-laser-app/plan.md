@@ -862,7 +862,7 @@ and queue, but **a burn starts only after a local operator confirms** on the mac
   every confirmation is cleared. A job that was running when the server died is marked `interrupted`, never resumed automatically.
 - **Shutdown.** SIGTERM/SIGINT: refuse new requests, safe-stop a running job (`!`, wait for Hold, `^X`), close the port, remove the socket and token.
 - **Logs.** stderr (journald under systemd): requests with method and job id, never project contents or the token.
-New cases: **SV-01** submit → queue → check → confirm → runs on FakeGrbl to Idle; **SV-02** TCP `confirm` refused (`safety`), no motion;
+New cases: **SV-01** submit → queue → check → confirm → runs on FakeGrbl to Idle; **SV-02** TCP `confirm` refused (`safety`), no motion; a `confirm` from an SSH session (SSH environment, or an `sshd`/`dropbear`/`mosh-server`/`tmux`/`screen` ancestor; unknown process fails closed) refused, no motion (owner decision 2026-12-04);
 **SV-03** TCP without/with wrong token refused, constant-time compare; **SV-04** non-loopback bind refused; **SV-05** socket and token file
 modes 0600, dir 0700; **SV-06** oversized line, invalid JSON, unknown method, hostile project (path tricks, schema 2) → error reply,
 server keeps running; **SV-07** queue limit and client limit; **SV-08** preflight block → `confirm` returns `safety`, no motion;

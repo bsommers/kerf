@@ -7,7 +7,10 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import socket
+import subprocess
+import sys
 import time
 import zipfile
 from collections.abc import Iterator
@@ -478,3 +481,104 @@ def test_offline_preflight_block_refuses_confirm(rig: Rig) -> None:
     time.sleep(0.2)
     assert motion_lines(rig.fake) == []
     assert rig.server.jobs.get(job).state == "queued"
+
+
+# ------------------------------------------------------- SV-02: confirms from SSH sessions
+
+
+def _fake_proc(root: Path, chain: list[tuple[int, str, int]], env: bytes = b"HOME=/h\0") -> Path:
+    """Build ``/proc``-like files: each (pid, comm, ppid); the first pid gets ``env``."""
+    for i, (pid, comm, ppid) in enumerate(chain):
+        d = root / str(pid)
+        d.mkdir(parents=True)
+        d.joinpath("stat").write_text(f"{pid} ({comm}) S {ppid} 1 1 0 -1\n")
+        if i == 0:
+            d.joinpath("environ").write_bytes(env)
+    return root
+
+
+LOCAL_CHAIN = [(500, "kerf", 400), (400, "bash", 300), (300, "gnome-terminal-", 1)]
+
+
+@pytest.mark.case("SV-02")
+def test_local_terminal_is_not_remote(tmp_path: Path) -> None:
+    proc = _fake_proc(tmp_path, LOCAL_CHAIN)
+    assert srv.remote_session_reason(500, proc) is None
+
+
+@pytest.mark.case("SV-02")
+@pytest.mark.parametrize("var", ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"])
+def test_ssh_environment_is_remote(tmp_path: Path, var: str) -> None:
+    proc = _fake_proc(tmp_path, LOCAL_CHAIN, env=b"HOME=/h\0" + var.encode() + b"=x y\0")
+    reason = srv.remote_session_reason(500, proc)
+    assert reason is not None and var in reason
+
+
+@pytest.mark.case("SV-02")
+@pytest.mark.parametrize(
+    "comm",
+    [
+        "sshd",
+        "sshd-session",
+        "sshd: me@pts/0",
+        "dropbear",
+        "mosh-server",
+        "tmux: server",
+        "screen",
+    ],
+)
+def test_remote_or_multiplexer_ancestor_is_remote(tmp_path: Path, comm: str) -> None:
+    chain = [(500, "kerf", 400), (400, "bash", 300), (300, comm, 200), (200, "systemd", 1)]
+    proc = _fake_proc(tmp_path, chain)  # env scrubbed: the ancestry still gives it away
+    reason = srv.remote_session_reason(500, proc)
+    assert reason is not None and comm.split(":")[0] in reason
+
+
+@pytest.mark.case("SV-02")
+def test_unknown_process_fails_closed(tmp_path: Path) -> None:
+    assert srv.remote_session_reason(None, tmp_path) is not None
+    assert srv.remote_session_reason(0, tmp_path) is not None
+    assert srv.remote_session_reason(500, tmp_path) is not None  # no such pid
+    proc = _fake_proc(tmp_path / "p", [(500, "kerf", 400)])  # parent vanished
+    assert srv.remote_session_reason(500, proc) is not None
+
+
+@pytest.mark.case("SV-02")
+def test_comm_with_parentheses_and_spaces_parses(tmp_path: Path) -> None:
+    proc = _fake_proc(tmp_path, [(500, "a) (b", 300), (300, "sshd", 1)])
+    reason = srv.remote_session_reason(500, proc)
+    assert reason is not None and "sshd" in reason
+
+
+@pytest.mark.case("SV-02")
+@pytest.mark.skipif(not Path("/proc/self/environ").exists(), reason="needs Linux /proc")
+def test_real_process_with_ssh_environment_is_remote() -> None:
+    env = {"PATH": os.environ.get("PATH", ""), "SSH_CONNECTION": "a 1 b 2"}
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], env=env)
+    try:  # /proc/PID/environ reads empty until the exec has settled
+        environ = Path(f"/proc/{child.pid}/environ")
+        assert wait_until(lambda: environ.read_bytes() != b"", 10)
+        reason = srv.remote_session_reason(child.pid)
+        assert reason is not None and "SSH_CONNECTION" in reason
+    finally:
+        child.kill()
+        child.wait()
+
+
+@pytest.mark.case("SV-02")
+def test_confirm_from_an_ssh_session_is_refused_and_nothing_moves(rig: Rig) -> None:
+    seen: list[int | None] = []
+
+    def remote(pid: int | None) -> str | None:
+        seen.append(pid)
+        return "it was typed in an SSH session (SSH_CONNECTION is set)"
+
+    rig.server.remote_check = remote
+    with rig.unix() as c:
+        job = rig.submit(c)
+        reply = c.request("confirm", job=job, safety=SAFE)
+    err = reply["error"]  # type: ignore[index]
+    assert err["code"] == "safety" and "SSH" in err["message"], err
+    assert seen == [os.getpid()]  # the peer pid comes from the kernel's peer credentials
+    assert rig.server.jobs.get(job).state == "queued"
+    assert motion_lines(rig.fake) == []
