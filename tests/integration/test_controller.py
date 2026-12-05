@@ -139,8 +139,10 @@ class Rig:
             kw["clock"] = clock
         self.ctl = Controller(lambda: self.fake, self.rec, status_hz, **kw)
 
-    def start(self) -> Rig:
+    def start(self, *, ack: bool = True) -> Rig:
+        """Connect; jobs need the safety ack, so it is given unless a test is about the ack."""
         self.ctl.connect()
+        self.ctl.set_safety_ack(ack)
         return self
 
     def text_log(self) -> list[str]:
@@ -592,7 +594,7 @@ def test_filter_blocks_empty_and_control_chars(line: str) -> None:
 
 @pytest.mark.case("C-12")
 def test_send_command_applies_filter(make_rig: Callable[..., Rig]) -> None:
-    r = make_rig().start()
+    r = make_rig().start(ack=False)
     for bad in ["$RST=#", "$N0=G54", "$100=1", "M3 S100", "G0 X1", "G1 X1 F10", "S10"]:
         with pytest.raises(ConsoleBlockedError):
             r.ctl.send_command(bad)
@@ -609,7 +611,7 @@ def test_send_command_applies_filter(make_rig: Callable[..., Rig]) -> None:
 
 @pytest.mark.case("C-13")
 def test_fire_and_frame_require_ack(make_rig: Callable[..., Rig]) -> None:
-    r = make_rig(prof=profile()).start()
+    r = make_rig(prof=profile()).start(ack=False)
     before = list(r.fake.log)
     with pytest.raises(SafetyAckRequired):
         r.ctl.fire(1.0, 1.0)
@@ -819,3 +821,18 @@ def test_go_to_rejected_while_running(make_rig: Callable[..., Rig]) -> None:
         r.ctl.go_to(1, 1, 1000)
     h.cancel()
     assert h.wait(10)
+
+
+@pytest.mark.case("C-13")
+def test_run_job_requires_ack_and_sends_nothing(make_rig: Callable[..., Rig]) -> None:
+    r = make_rig(prof=profile()).start(ack=False)
+    with pytest.raises(SafetyAckRequired):
+        r.ctl.run_job(["M4 S100", "G1 X10 F600", "M5 S0"], 3)
+    time.sleep(0.05)
+    assert r.text_log() == ["$$", "$I"]  # only status polls went out since connect
+    assert r.ctl.state is not ControllerState.RUNNING
+    r.ctl.set_safety_ack(True)
+    assert r.ctl.run_job(["G1 X1 F600"], 1).wait(10)
+    r.ctl.set_safety_ack(False)
+    with pytest.raises(SafetyAckRequired):
+        r.ctl.run_job(["G1 X2 F600"], 1)

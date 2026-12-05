@@ -371,7 +371,7 @@ class Controller:
         return self._ack
 
     def set_safety_ack(self, value: bool) -> None:
-        """Set the session safety acknowledgement required by ``fire`` and ``frame`` (A1)."""
+        """Set the session safety ack that ``fire``, ``frame`` and ``run_job`` require."""
         self._ack = bool(value)
 
     def settings(self) -> Mapping[int, str]:
@@ -569,7 +569,13 @@ class Controller:
         *,
         est_seconds: float | None = None,
     ) -> JobHandle:
-        """Stream G-code. Raises ``ValueError`` before sending if a line cannot fit the buffer."""
+        """Stream G-code. Needs the safety ack (owner decision: defence in depth behind JobService).
+
+        Raises ``SafetyAckRequired`` without it, and ``ValueError`` if a line cannot fit the
+        buffer; either way nothing is sent.
+        """
+        if not self._ack:
+            raise SafetyAckRequired("run_job requires the session safety acknowledgement")
         return self._start_job(lines, total, "job", est_seconds).handle
 
     def pause(self) -> None:

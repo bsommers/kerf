@@ -78,6 +78,7 @@ class Rig:
                 self.sink(ev)
 
         self.ctl = Controller(lambda: self.fake, cb, 100.0)
+        self.ctl.set_safety_ack(True)  # these tests stream jobs; the ack has its own tests
 
     def text_log(self) -> list[str]:
         return [x for x in self.fake.log if not x.startswith("RT:")]

@@ -53,6 +53,7 @@ def test_random_api_calls_from_four_threads(seed: int) -> None:
     )
     ctl = Controller(lambda: fake, on_event, 50.0, profile=prof)
     ctl.connect()
+    ctl.set_safety_ack(True)
     futures: list[Future[Any]] = []
     handles: list[JobHandle] = []
     errors: list[BaseException] = []
