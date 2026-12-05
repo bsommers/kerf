@@ -17,7 +17,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(args)
     ctx = AppContext.from_env()
     window = MainWindow(ctx)
-    if len(args) > 1:
+    if not window.offer_recovery() and len(args) > 1:
         window.open_project(Path(args[1]))
     window.show()
     window.canvas.view.fit_bed()

@@ -1,6 +1,6 @@
 # Roadmap
 
-!!! info "Status: Tasks 1, 3-22, 8b, 26 and 27 done; Task 2 needs hardware; Tasks 23-25 planned"
+!!! info "Status: Tasks 1, 3-24, 8b, 26 and 27 done; Tasks 2 and 25 need the A5 hardware"
     Source: plan §7 and the amended dependency graph (A16). Task 8b is numbered after 8 but is a prerequisite of Task 8 (A16).
 
 ## Tasks
@@ -30,8 +30,8 @@
 | 20 | Rotary (R3) end to end | 18, 8 | done |
 | 21 | Camera | 16, 13 | done |
 | 22 | Registration (GUI dialog) | 18, 21 | done |
-| 23 | Batch window and workflow polish | 15, 18 | planned |
-| 24 | Packaging and CI on 3 OSes | 23 | done (first 3-OS CI run pending) |
+| 23 | Batch window and workflow polish | 15, 18 | done |
+| 24 | Packaging and CI on 3 OSes | 23 | done (Windows/macOS CI being fixed) |
 | 25 | Hardware-in-the-loop acceptance (owner, real A5) | 24 | planned |
 | 26 | Headless job server (`kerf server`, A28) | 15 | done |
 | 27 | Linux installer and systemd user unit (A29) | 26 | done |

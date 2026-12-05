@@ -282,3 +282,113 @@ def apply_calibration(
     except ValueError as exc:
         raise WorkflowError(str(exc)) from exc
     return rot.model_copy(update={"y_scale": scale, "calibrated": True})
+
+
+# ------------------------------------------------------------ interval test and merge (Task 23)
+def make_interval_test(
+    intervals: Sequence[float],
+    speed_mm_min: float,
+    power_pct: float,
+    cell_mm: float,
+    gap_mm: float,
+    *,
+    now: datetime | None = None,
+) -> Document:
+    """A row of filled squares, one per scanline spacing (mm), labelled with the spacing."""
+    if not intervals:
+        raise WorkflowError("need at least one line interval")
+    if len(intervals) > MAX_CELLS:
+        raise WorkflowError(f"more than {MAX_CELLS} intervals")
+    if not (math.isfinite(cell_mm) and cell_mm > 0 and math.isfinite(gap_mm) and gap_mm >= 0):
+        raise WorkflowError("cell size must be > 0 and gap >= 0")
+    label_h = min(3.0, max(1.5, cell_mm / 3.0))
+    margin_y = label_h + 2.0
+    layers: list[Layer] = []
+    shapes: list[Shape] = []
+    try:
+        for j, iv in enumerate(intervals):
+            lid = f"interval-{j + 1}"
+            st = CutSettings(
+                speed_mm_min=speed_mm_min, power_max_pct=power_pct, line_interval_mm=iv, passes=1
+            )
+            layers.append(
+                Layer(
+                    id=lid,
+                    name=f"{_fmt(iv)} mm",
+                    color=_COLORS[(j + 1) % len(_COLORS)],
+                    mode="fill",
+                    settings=st,
+                )
+            )
+            x = 1.0 + j * (cell_mm + gap_mm)
+            shapes.append(
+                RectShape(
+                    id=uuid4(),
+                    layer_id=lid,
+                    w=cell_mm,
+                    h=cell_mm,
+                    transform=(1, 0, 0, 1, x, margin_y),
+                )
+            )
+            shapes.append(_label(uuid4(), _fmt(iv), label_h, x, 1.0))
+        layers.append(
+            Layer(
+                id=LABEL_LAYER,
+                name="labels",
+                color="#000000",
+                mode="line",
+                settings=CutSettings(speed_mm_min=LABEL_SPEED, power_max_pct=LABEL_POWER_PCT),
+            )
+        )
+        stamp = now or datetime.now(UTC)
+        return Document(
+            id=uuid4(),
+            name="Line interval test",
+            shapes=shapes,
+            layers=layers,
+            created_at=stamp,
+            modified_at=stamp,
+        )
+    except ValueError as exc:
+        raise WorkflowError(f"invalid interval test values: {_first_line(exc)}") from exc
+
+
+def engrave_then_cut(doc: Document) -> Document:
+    """Order layers so engraving (fill, image) runs before cutting (line); stable otherwise.
+
+    The cut moves the material, so everything engraved first stays registered.
+    """
+    layers = sorted(doc.layers, key=lambda la: 1 if la.mode == "line" else 0)
+    if [la.id for la in layers] == [la.id for la in doc.layers]:
+        return doc
+    return doc.model_copy(update={"layers": layers})
+
+
+def merge_generated(
+    existing: Document, generated: Document, dx_mm: float = 0.0, dy_mm: float = 0.0
+) -> tuple[list[Layer], list[Shape]]:
+    """Layers and shapes of ``generated`` ready to add to ``existing``: layer ids made unique
+    (shapes follow), colliding shape ids renewed, everything shifted by (dx, dy) mm."""
+    taken = {la.id for la in existing.layers}
+    rename: dict[str, str] = {}
+    layers: list[Layer] = []
+    for la in generated.layers:
+        new_id, n = la.id, 1
+        while new_id in taken:
+            n += 1
+            new_id = f"{la.id}-{n}"
+        taken.add(new_id)
+        rename[la.id] = new_id
+        layers.append(la if new_id == la.id else la.model_copy(update={"id": new_id}))
+    used = {s.id for s in existing.shapes}
+    shapes: list[Shape] = []
+    for sh in generated.shapes:
+        a, b, c, d, e, f = sh.transform
+        update: dict[str, object] = {
+            "layer_id": rename.get(sh.layer_id, sh.layer_id),
+            "transform": (a, b, c, d, e + dx_mm, f + dy_mm),
+        }
+        if sh.id in used:
+            update["id"] = uuid4()
+        shapes.append(sh.model_copy(update=update))
+    return layers, shapes

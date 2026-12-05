@@ -1,9 +1,9 @@
 # Batch
 
-!!! info "Status: command line available (Task 15); Batch window planned (Task 23)"
-    `kerf batch` runs, saves state after each copy and resumes, tested against the simulator only. Without a terminal to answer prompts, a job with a prompt stops the batch.
+!!! info "Status: command line (Task 15) and Batch window (Task 23) available"
+    `kerf batch` and the Batch window run, save state after each copy and resume, tested against the simulator only. Without a terminal to answer prompts, a job with a prompt stops the batch.
 
-A batch runs several projects in sequence, with a number of copies each and an optional pause for you between copies. The same runner serves the Batch window (Task 23) and `kerf batch` (Task 15).
+A batch runs several projects in sequence, with a number of copies each and an optional pause for you between copies. The same runner serves the Batch window (Tools, Batch) and `kerf batch`.
 
 ## Batch file
 
@@ -31,7 +31,7 @@ prompt = "Load blank coaster, then press Continue"
 | `origin_mode` | Optional override of the project's origin mode |
 | `prompt` | Optional message shown before each copy. Leave it out for no pause |
 
-Kerf checks the whole file before any motion starts. A project path that escapes the directory, a missing project, an unknown schema version or `copies = 0` is rejected.
+Batch files larger than 256 KiB or with more than 500 jobs are refused. Kerf checks the whole file before any motion starts. A project path that escapes the directory, a missing project, an unknown schema version or `copies = 0` is rejected.
 
 ## Running
 
@@ -44,6 +44,12 @@ The batch fires the laser, so `--confirm-safety` is required. Without it the com
 Before each copy, if a `prompt` is set, Kerf shows it and waits. In the GUI this is a modal dialog. The specification does not say how the command line presents it. Choosing to abort stops the batch at that boundary.
 
 A copy counts as done when the machine reports idle after the last line, not when the last line is sent.
+
+## Batch window
+
+Tools, Batch opens the queue editor. Add projects (they must sit in or below the folder of the batch file), edit copies, origin and prompt in the table, reorder, then Save or Open a `.kerfbatch.toml`. A bad file shows an error and leaves the list as it was.
+
+Run batch saves the file, checks every project, asks the laser safety questions **once**, then runs through the same runner as `kerf batch`. Each copy still goes through the normal job start (preflight, safety acknowledgement, G-code), and the acknowledgement is renewed for every copy because the controller uses it up with each job. A prompt is a modal question before the copy; answering No stops the batch at that boundary. Tick "Resume the previous run" to continue a stopped or failed batch. Stop halts the running copy and the batch. You connect the machine in the Machine dock first.
 
 ## Current-position mode
 

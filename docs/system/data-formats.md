@@ -18,7 +18,7 @@
 | Layer presets | `user_config_dir/presets.json` | `PresetLibrary` |
 | Material DB | `user_data_dir/materials.sqlite` (seeded from `kerf/data/materials_seed.json`) | SQLite |
 | Camera calibrations | `user_config_dir/cameras/<camera_key>.json` | `CameraCalibration` |
-| Autosave | `user_data_dir/autosave/<doc-uuid>.kerf` | project |
+| Autosave | `user_data_dir/autosave/<key>.kerf` + `<key>.json` (key = hash of the source path, or `untitled`) | project |
 | GRBL settings backups | `user_data_dir/grbl_backups/<machine>-<ISO8601>.json` | `{n: value}` |
 | Logs | `user_log_dir/kerf.log` (rotating, 5 x 2 MB) | text |
 

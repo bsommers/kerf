@@ -22,6 +22,8 @@ from kerf.core.project import load_project
 
 BATCH_SCHEMA = 1
 STATE_SCHEMA = 1
+MAX_BATCH_BYTES = 256 * 1024  # a hostile or runaway batch file is refused before parsing
+MAX_BATCH_JOBS = 500
 
 
 class JobSpec(KerfModel):
@@ -35,7 +37,7 @@ class BatchFile(KerfModel):
     schema_version: Literal[1]
     machine: str | None = None
     port: str | None = None
-    job: Annotated[list[JobSpec], Field(min_length=1)]
+    job: Annotated[list[JobSpec], Field(min_length=1, max_length=MAX_BATCH_JOBS)]
 
 
 @dataclass
@@ -67,7 +69,7 @@ def state_path(batch_path: Path) -> Path:
     return batch_path.with_suffix(".state.json")
 
 
-def _contained(batch_dir: Path, name: str) -> Path:
+def _check_relative(batch_dir: Path, name: str) -> Path:
     if not name or "\x00" in name:
         raise BatchError("job project path is empty or invalid")
     rel = Path(name)
@@ -78,21 +80,29 @@ def _contained(batch_dir: Path, name: str) -> Path:
         full.relative_to(batch_dir.resolve())
     except ValueError as exc:
         raise BatchError(f"project path {name!r} leaves the batch directory") from exc
+    return full
+
+
+def _contained(batch_dir: Path, name: str) -> Path:
+    full = _check_relative(batch_dir, name)
     if not full.is_file():
         raise BatchError(f"project {name!r} not found next to the batch file")
     return full
 
 
-def load_batch(path: Path) -> Batch:
-    """Parse and validate a batch file and load every project. Raises BatchError; no motion."""
+def read_batch_file(path: Path) -> tuple[BatchFile, bytes]:
+    """Parse and validate a batch file without loading its projects. Raises BatchError."""
     path = Path(path)
     try:
-        raw = path.read_bytes()
+        with path.open("rb") as fh:
+            raw = fh.read(MAX_BATCH_BYTES + 1)
     except OSError as exc:
         raise BatchError(f"cannot read batch file: {exc}") from exc
+    if len(raw) > MAX_BATCH_BYTES:
+        raise BatchError(f"batch file is larger than {MAX_BATCH_BYTES // 1024} KiB; refused")
     try:
         data: dict[str, Any] = tomllib.loads(raw.decode("utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError, RecursionError) as exc:
         raise BatchError(f"invalid batch file: {exc}") from exc
     version = data.get("schema_version")
     if version != BATCH_SCHEMA:
@@ -105,6 +115,57 @@ def load_batch(path: Path) -> Batch:
         err = exc.errors()[0]
         where = ".".join(str(p) for p in err["loc"])
         raise BatchError(f"invalid batch file at {where}: {err['msg']}") from exc
+    return parsed, raw
+
+
+def _toml_str(value: str) -> str:
+    out = ['"']
+    for ch in value:
+        if ch in '"\\':
+            out.append("\\" + ch)
+        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append(f"\\u{ord(ch):04x}")
+        else:
+            out.append(ch)
+    out.append('"')
+    return "".join(out)
+
+
+def dump_batch(parsed: BatchFile) -> bytes:
+    """Serialise a validated ``BatchFile`` as TOML (deterministic key order)."""
+    lines = [f"schema_version = {BATCH_SCHEMA}"]
+    if parsed.machine is not None:
+        lines.append(f"machine = {_toml_str(parsed.machine)}")
+    if parsed.port is not None:
+        lines.append(f"port = {_toml_str(parsed.port)}")
+    for job in parsed.job:
+        lines += ["", "[[job]]", f"project = {_toml_str(job.project)}", f"copies = {job.copies}"]
+        if job.origin_mode is not None:
+            lines.append(f"origin_mode = {_toml_str(job.origin_mode)}")
+        if job.prompt is not None:
+            lines.append(f"prompt = {_toml_str(job.prompt)}")
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def write_batch_file(path: Path, parsed: BatchFile) -> None:
+    """Validate ``parsed`` (project paths contained, schema) and write it atomically."""
+    path = Path(path)
+    parsed = BatchFile.model_validate(parsed.model_dump())
+    for spec in parsed.job:
+        _check_relative(path.parent, spec.project)
+    data = dump_batch(parsed)
+    if len(data) > MAX_BATCH_BYTES:
+        raise BatchError("batch is too large to save")
+    try:
+        atomic_write(path, data)
+    except OSError as exc:
+        raise BatchError(f"cannot save batch file: {exc}") from exc
+
+
+def load_batch(path: Path) -> Batch:
+    """Parse and validate a batch file and load every project. Raises BatchError; no motion."""
+    path = Path(path)
+    parsed, raw = read_batch_file(path)
     batch = Batch(path, hashlib.sha256(raw).hexdigest(), parsed.machine, parsed.port)
     for spec in parsed.job:
         full = _contained(path.parent, spec.project)

@@ -641,8 +641,8 @@ The CLI takes `--register points.json`, which holds `{design:[[x,y]…], machine
 **Files:** `kerf/gui/{batch_window,testgrid_dialog}.py`, `kerf/app/workflows.py` (interval test, engrave-then-cut helper), `tests/system/test_gui_batch.py`
 **Produces:** a GUI batch queue that edits, saves and loads `.kerfbatch.toml` and runs through the same `BatchRunner` with a modal operator prompt; test grid and
 interval-test dialogs; autosave and crash recovery (D-07)
-- [ ] Tests: GUI batch drives B-01 scenario; D-07
-- [ ] `scripts/verify.sh`
+- [x] Tests: GUI batch drives B-01 scenario; D-07
+- [x] `scripts/verify.sh`
 
 ### Task 24: Packaging and CI on 3 OSes
 **Files:** `.github/workflows/ci.yml` (ubuntu, windows, macos × py3.12; pinned action SHAs; `permissions: contents: read`), `packaging/kerf.spec` (PyInstaller), `docs/install.md`

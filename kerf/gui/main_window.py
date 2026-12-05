@@ -19,14 +19,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from kerf.app.autosave import AutosaveStore, RecoveryOffer
 from kerf.app.commands import REGISTRY
 from kerf.app.context import AppContext
 from kerf.app.services import DocumentService
+from kerf.app.workflows import engrave_then_cut
 from kerf.core.assets import AssetStore
 from kerf.core.document import CutSettings, Document, Layer
 from kerf.core.errors import KerfError
 from kerf.core.project import load_project, save_project
 from kerf.core.units import Unit
+from kerf.gui.autosave import AutosaveController
+from kerf.gui.batch_window import BatchWindow
 from kerf.gui.camera_dock import CameraDock
 from kerf.gui.canvas import CanvasScene, CanvasWidget
 from kerf.gui.console import ConsoleWidget
@@ -37,6 +41,7 @@ from kerf.gui.material_dialog import run_material_dialog
 from kerf.gui.properties import PropertiesPanel
 from kerf.gui.rotary_dialog import RotaryDialog
 from kerf.gui.signals import GuiSignals
+from kerf.gui.testgrid_dialog import IntervalTestDialog, TestGridDialog
 from kerf.gui.tools import ToolManager
 from kerf.gui.undo import DocumentEditor
 
@@ -96,6 +101,7 @@ class MainWindow(QMainWindow):
         self.undo_stack.cleanChanged.connect(self._on_clean_changed)
         self._on_unit(self.signals.unit)
         self._build_rotary_ui()
+        self._build_workflow_ui()
         self._update_title()
         self.resize(1280, 800)
 
@@ -252,6 +258,100 @@ class MainWindow(QMainWindow):
         dlg.show()
         return dlg
 
+    # ------------------------------------------------------------------ workflows, autosave
+    def _build_workflow_ui(self) -> None:
+        """Tools > batch window, test grid, interval test, engrave-then-cut; autosave (D-07)."""
+        tools = next((a.menu() for a in self.menuBar().actions() if a.text() == "&Tools"), None)
+        if not isinstance(tools, QMenu):
+            tools = self.menuBar().addMenu("&Tools")
+        tools.addAction(self._bind("batch.run", self._show_batch))
+        tools.addAction(self._bind("testgrid", self._show_testgrid))
+        interval = QAction("Line interval test...", self)
+        interval.setObjectName("action_interval_test")
+        interval.triggered.connect(lambda _c=False: self.open_interval_test())
+        tools.addAction(interval)
+        order = QAction("Engrave before cut", self)
+        order.setObjectName("action_engrave_then_cut")
+        order.triggered.connect(lambda _c=False: self.apply_engrave_then_cut())
+        tools.addAction(order)
+        self.batch_window: BatchWindow | None = None
+        self.recovery_prompt: Callable[[RecoveryOffer], bool] = self._ask_recovery
+        self.autosave = AutosaveController(
+            AutosaveStore(self.ctx.data_dir),
+            self.service,
+            self.signals,
+            lambda: self.path,
+            self.ctx.prefs().autosave_s,
+            lambda text: self.statusBar().showMessage(text, 8000),
+            parent=self,
+        )
+
+    def _show_batch(self) -> None:
+        self.open_batch_window()
+
+    def _show_testgrid(self) -> None:
+        self.open_testgrid()
+
+    def open_batch_window(self) -> BatchWindow:
+        win = BatchWindow(
+            lambda: self.machine_panel.jobs,
+            self.machine_panel.confirm_safety,
+            self.machine_panel.stop_job,
+            self,
+        )
+        self.batch_window = win
+        win.show()
+        return win
+
+    def open_testgrid(self) -> TestGridDialog:
+        dlg = TestGridDialog(self.editor, self)
+        self.testgrid_dialog = dlg
+        dlg.show()
+        return dlg
+
+    def open_interval_test(self) -> IntervalTestDialog:
+        dlg = IntervalTestDialog(self.editor, self)
+        self.interval_dialog = dlg
+        dlg.show()
+        return dlg
+
+    def apply_engrave_then_cut(self) -> None:
+        doc = engrave_then_cut(self.service.document)
+        if doc is not self.service.document:
+            self.editor.set_layers(doc.layers, "Engrave before cut")
+
+    def _ask_recovery(self, offer: RecoveryOffer) -> bool:
+        when = datetime.fromtimestamp(offer.written_at).strftime("%Y-%m-%d %H:%M")
+        what = offer.source.name if offer.source else "an unsaved project"
+        answer = QMessageBox.question(
+            self,
+            "Recover work",
+            f"Kerf found an autosave of {what} ({offer.name}) from {when}, newer than the "
+            "saved file. Recover it?",
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def offer_recovery(self) -> bool:
+        """Offer each pending autosave (newest first); accept one, discard the declined."""
+        store = self.autosave.store
+        for offer in store.pending()[:5]:
+            if not self.recovery_prompt(offer):
+                store.discard_key(offer.key)
+                continue
+            try:
+                doc, assets = store.load(offer)
+            except KerfError as exc:
+                store.discard_key(offer.key)
+                QMessageBox.warning(self, "Kerf", f"The autosave cannot be read: {exc}")
+                continue
+            self._load(doc, assets, offer.source)
+            self.undo_stack.resetClean()  # differs from the saved file until saved
+            self._update_title()
+            self.autosave.touch()
+            self.autosave.flush()
+            return True
+        return False
+
     # ------------------------------------------------------------------ view state
     def set_grid_visible(self, visible: bool) -> None:
         self.scene.show_grid = visible
@@ -290,17 +390,20 @@ class MainWindow(QMainWindow):
 
     def save_project_to(self, path: Path) -> None:
         save_project(self.service.document, self.service.assets, Path(path))
+        self.autosave.discard(self.path, Path(path))
         self.path = Path(path)
         self.undo_stack.setClean()
         self._update_title()
 
     def _load(self, doc: Document, assets: AssetStore, path: Path | None) -> None:
+        self.autosave.discard(self.path)
         self.undo_stack.clear()
         self.path = path
         self.service.replace(doc, assets)
         self.scene.assets = assets
         self.scene.load(doc)
         self.undo_stack.setClean()
+        self.autosave.mark_clean()
         self._update_title()
 
     def open_dialog(self) -> None:
@@ -346,6 +449,13 @@ class MainWindow(QMainWindow):
         dlg.show()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        if self.batch_window is not None:
+            self.batch_window.close()
+        if self.undo_stack.isClean():
+            self.autosave.discard(self.path)  # a normal close of saved work leaves nothing
+        else:
+            self.autosave.flush()  # unsaved edits stay recoverable
+        self.autosave.stop()
         self.machine_panel.shutdown()
         super().closeEvent(event)
 

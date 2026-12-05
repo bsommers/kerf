@@ -1,7 +1,7 @@
 # Materials and presets
 
-!!! info "Status: partly implemented (Tasks 13, 14, 17 done; 23 planned)"
-    The material database and preset storage exist in the core library. There is no GUI or CLI for them yet, and the test grid is not implemented.
+!!! info "Status: partly implemented (Tasks 13, 14, 17, 23 done)"
+    The material database and preset storage exist in the core library. There is no GUI or CLI for them yet, and the test grid and interval test are dialogs under Tools.
 
 ## Materials database
 
@@ -32,14 +32,14 @@ Recipes record where a layer's settings came from, but the layer's own settings 
 
 The material test burns a grid of squares that varies **power** against **speed**, so you can pick the best pair.
 
-- In the app: Tools, Material test.
+- In the app: Tools, Material test grid. It adds the grid to the current document as one undo step; burn it through the normal job wizard.
 - From the command line: `kerf testgrid --powers 10:100:10 --speeds ... -o grid.kerf`. The `--speeds` value takes the same kind of range as `--powers`; the plan does not give its exact form.
 - A 5 x 5 grid makes 25 squares plus labels. The labels sit on a separate low-power layer. Each square uses exactly the power and speed it is labelled with.
 
-A line-interval test (planned, Task 23) does the same for scanline spacing.
+Tools, Line interval test does the same for scanline spacing: one filled square per interval, labelled, at a speed and power you choose.
 
 Run the grid on a scrap of the same material, same thickness, same focus setup, and with air assist as you will use it.
 
 ## Engrave then cut
 
-A common workflow: engrave first, then cut the piece out, so the cut does not move the material before the engraving. Put the engraving layers before the cutting layers in the layer list. A helper for this ordering is planned in Task 23.
+A common workflow: engrave first, then cut the piece out, so the cut does not move the material before the engraving. Put the engraving layers before the cutting layers in the layer list. Tools, Engrave before cut does it for you (fill and image layers first, line layers last; one undo step).

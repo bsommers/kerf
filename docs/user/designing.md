@@ -80,4 +80,4 @@ Scanlines sit on a grid anchored to the global origin, so adjacent shapes and re
 
 ## Files
 
-Projects are saved as `.kerf` files. Kerf also plans recent files, autosave and crash recovery (it offers to restore when an autosave is newer than the saved file). Saves are atomic, so a crash while saving does not corrupt your file.
+Projects are saved as `.kerf` files. Kerf autosaves unsaved work to its data folder (a few seconds after a change and on a timer, every 120 seconds by default) and, at start-up, offers to restore it when the autosave is newer than the saved file. A normal save or close removes the autosave; closing with unsaved edits keeps it for recovery. Saves are atomic, so a crash while saving does not corrupt your file.
