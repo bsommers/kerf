@@ -1,0 +1,24 @@
+[Unit]
+Description=Kerf headless job server
+
+[Service]
+Type=simple
+ExecStart=@KERF_BIN@ server run
+Restart=on-failure
+RuntimeDirectory=kerf
+RuntimeDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.config/kerf %h/.local/share/kerf %t/kerf
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressAllow=localhost
+IPAddressDeny=any
+DevicePolicy=closed
+DeviceAllow=char-ttyUSB rw
+DeviceAllow=char-ttyACM rw
+LockPersonality=yes
+
+[Install]
+WantedBy=default.target

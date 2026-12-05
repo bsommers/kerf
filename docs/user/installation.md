@@ -1,7 +1,7 @@
 # Installation
 
 !!! info "Status: partly available"
-    You can clone the repository and run `uv sync` today (Task 1). Packaged installers for each operating system are **planned** (Task 24); until then you work from a source checkout.
+    You can clone the repository and run `uv sync` today (Task 1). The Linux install script is implemented (Task 27). Packaged installers for each operating system are **planned** (Task 24); until then you work from a source checkout.
 
 ## Requirements
 
@@ -35,6 +35,51 @@ scripts/verify.sh --quick
 
 !!! note
     Subcommands do not exist yet. `kerf --help` lists none, and `kerf` with no arguments prints the help text.
+
+## Install script (Linux)
+
+`scripts/install.sh` installs Kerf from a source checkout. It needs `uv` (or `pipx`) for the default per-user install. It downloads nothing except the Python packages themselves.
+
+```bash
+scripts/install.sh --dry-run      # print every action, change nothing
+scripts/install.sh                # per-user install
+scripts/install.sh --prefix DIR   # venv in DIR/lib/kerf, wrappers in DIR/bin
+```
+
+| Flag | Effect |
+|---|---|
+| `--prefix DIR` | Install into a venv under `DIR/lib/kerf` with `kerf` and `kerf-gui` wrappers in `DIR/bin`. Root is needed only if `DIR` needs it. |
+| `--no-service` | Do not install the systemd user unit. |
+| `--no-desktop` | Do not install the desktop entry. |
+| `--enable-service` | Also run `systemctl --user enable kerf-server.service`. It never starts the service. |
+| `--udev` | Install the serial udev rule. Needs root and asks before writing; without root it refuses before writing anything. |
+| `--dry-run` | Show what would happen and change nothing. |
+| `--uninstall` | Remove exactly what the install manifest lists. |
+
+The per-user install runs `uv tool install` (or `pipx install`), so `kerf` and `kerf-gui` land in `~/.local/bin`. Make sure that directory is on your `PATH`. The script is safe to run again.
+
+**What it writes**
+
+- the `kerf` and `kerf-gui` commands (`~/.local/bin`, or `DIR/bin` with `--prefix`)
+- `~/.local/share/applications/kerf.desktop`
+- `~/.config/systemd/user/kerf-server.service`
+- `~/.local/share/kerf/install-manifest.txt`, the list of everything above
+- the empty directories `~/.config/kerf` and `~/.local/share/kerf`, which the unit needs
+
+The script honours `XDG_CONFIG_HOME` and `XDG_DATA_HOME`.
+
+**Uninstall.** `scripts/install.sh --uninstall` removes only the files in the manifest. Your projects, settings and material library stay where they are.
+
+**Serial access (udev).** Without `--udev` the script only prints the `usermod -aG dialout` hint. With `sudo scripts/install.sh --udev`, CH340 (`1a86:7523`) and CP210x (`10c4:ea60`) adapters get group `dialout`, mode `0660` and a `/dev/kerf-laser` symlink. Log out and in after adding yourself to the group.
+
+**The server unit.** `kerf-server.service` runs `kerf server run` as a hardened user service (no new privileges, read-only home except Kerf's own directories, loopback networking only, serial devices only). It is installed but not enabled by default. Enable it with `--enable-service` or later:
+
+```bash
+systemctl --user enable kerf-server.service
+systemctl --user start kerf-server.service
+```
+
+A user service stops when your last login session ends. To keep it running without a login session, run `loginctl enable-linger $USER` once.
 
 ## Serial access
 

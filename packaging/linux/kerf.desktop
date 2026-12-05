@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kerf
+Comment=Prepare and run laser jobs on a GRBL laser
+Exec=@KERF_GUI@
+Terminal=false
+Categories=Graphics;Engineering;
+Keywords=laser;engraver;grbl;gcode;
