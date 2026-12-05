@@ -178,6 +178,7 @@ class MainWindow(QMainWindow):
             ("job.frame", panel.request_frame),
             ("machine.home", panel.home),
             ("machine.unlock", panel.unlock),
+            ("registration", self.open_registration),
         ):
             machine_menu.addAction(self._bind(cid, slot))
         stop_action = QAction("Stop", self)
@@ -287,6 +288,20 @@ class MainWindow(QMainWindow):
         wiz.started.connect(self.machine_panel.track_job)
         self.wizard = wiz
         wiz.open()
+
+    def open_registration(self) -> None:
+        from kerf.gui.registration_dialog import RegistrationDialog
+
+        dlg = RegistrationDialog(
+            self.service,
+            self.editor,
+            self.machine_panel,
+            self.camera_dock.service,
+            self.canvas.view,
+            self,
+        )
+        self.registration_dialog = dlg
+        dlg.show()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         self.machine_panel.shutdown()

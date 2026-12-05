@@ -1,6 +1,6 @@
 # Camera and registration
 
-!!! info "Status: camera calibration, alignment and overlay done (Task 21, tested on synthetic images only); registration dialog planned (Task 22)"
+!!! info "Status: camera calibration, alignment and overlay done (Task 21, tested on synthetic images only); registration dialog done (Task 22, simulator-tested only)"
     Nothing on this page is implemented. It describes the design. Camera setup and the rotary overlay both need hardware checks that have not been done.
 
 Two features help you place a design on real material:
@@ -71,4 +71,6 @@ Registration replaces the origin anchor. The preview shows the design where it w
 
 ### From the command line
 
-`kerf gcode ... --register points.json` takes a points file with `design` points, `machine` points and a `mode`. The plan names the file both `design.json` and `points.json`; the file name is your choice. See [Command line](cli.md).
+Open the dialog from **Machine > Registration**. Jog pad and "Hold to fire pointer" (which asks for the safety acknowledgement) are inside it; "Capture current position" uses the live work position, and clicking the camera picture uses the stored lens and bed alignment. The residual is shown before you apply, and applying is one undo step.
+
+`kerf gcode ... --register points.json` takes a points file: `{"design": [[x, y], ...], "machine": [[x, y], ...], "mode": "rigid"}` (`mode` is optional: `translate`, `rigid` or `similarity`). The file must be at most 256 KiB with at most 64 point pairs, numbers only (no NaN or Infinity); anything else is a one-line error. The file name is your choice. `kerf registration` is not a separate command; `--register` is the surface. See [Command line](cli.md).

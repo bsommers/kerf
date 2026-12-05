@@ -50,6 +50,10 @@ class DocumentEditor:
     def _push(self, text: str, op: Callable[[DocumentService], Document]) -> None:
         self.stack.push(EditCommand(self.service, text, op))
 
+    def replace_document(self, doc: Document, text: str = "Edit job") -> None:
+        """Swap in ``doc`` (e.g. with new job settings) as one undo step."""
+        self._push(text, lambda s: s.replace(doc))
+
     def add_shapes(self, shapes: Iterable[Shape], text: str = "Add shapes") -> None:
         new = list(shapes)
         self._push(text, lambda s: s.add_shapes(new))

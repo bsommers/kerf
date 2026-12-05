@@ -36,7 +36,8 @@ from kerf.core.machine import MachineProfile
 from kerf.core.project import load_project, save_project
 from kerf.core.units import Unit, format_length, parse_length
 from kerf.grbl.controller import Controller, ControllerState
-from kerf.registration.fit import fit_points
+from kerf.registration.fit import RegistrationError, fit_points
+from kerf.registration.points import read_points
 
 Surface = frozenset[str]
 GUI: Surface = frozenset({"gui"})
@@ -103,15 +104,10 @@ def parse_point(text: str, unit: Unit) -> Pt:
 
 def load_registration(path: Path) -> tuple[Affine, dict[str, float | str]]:
     try:
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
-        design = [Pt(float(x), float(y)) for x, y in raw["design"]]
-        machine = [Pt(float(x), float(y)) for x, y in raw["machine"]]
-        mode = raw.get("mode")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise KerfError(f"cannot read registration points {Path(path).name}: {exc}") from exc
-    if mode not in (None, "translate", "rigid", "similarity"):
-        raise KerfError(f"registration mode {mode!r} must be translate, rigid or similarity")
-    fit = fit_points(design, machine, mode)
+        design, machine, mode = read_points(path)
+        fit = fit_points(design, machine, mode)
+    except RegistrationError as exc:
+        raise KerfError(f"registration points {Path(path).name}: {exc}") from exc
     info: dict[str, float | str] = {
         "mode": fit.mode,
         "residual_rms_mm": fit.residual_rms_mm,

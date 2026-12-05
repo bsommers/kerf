@@ -1,7 +1,7 @@
 # Vision and registration
 
 !!! info "Status: partly implemented (research D7/D8, plan §4.5, §10 A4/A20/A21)"
-    Done: the `fit_points` core (Task 8b, `kerf.registration.fit`). Camera and lens work is Task 21; the registration dialog is Task 22.
+    Done: the `fit_points` core (Task 8b, `kerf.registration.fit`), the points-file parser (`kerf.registration.points`), the Qt-free dialog logic (`kerf.app.registration_flow`) and the registration dialog (`kerf.gui.registration_dialog`, Task 22). Camera and lens work is Task 21.
 
 ## Lens calibration (D8)
 

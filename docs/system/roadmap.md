@@ -1,6 +1,6 @@
 # Roadmap
 
-!!! info "Status: Tasks 1, 3-19, 8b, 21, 26 and 27 done; Task 2 needs hardware; Tasks 20 and 22-25 planned"
+!!! info "Status: Tasks 1, 3-19, 8b, 21, 22, 26 and 27 done; Task 2 needs hardware; Tasks 20 and 23-25 planned"
     Source: plan §7 and the amended dependency graph (A16). Task 8b is numbered after 8 but is a prerequisite of Task 8 (A16).
 
 ## Tasks
@@ -29,7 +29,7 @@
 | 19 | Importers (SVG, DXF, image) | 4, 5 | done |
 | 20 | Rotary (R3) end to end | 18, 8 | planned |
 | 21 | Camera | 16, 13 | done |
-| 22 | Registration (GUI dialog) | 18, 21 | planned |
+| 22 | Registration (GUI dialog) | 18, 21 | done |
 | 23 | Batch window and workflow polish | 15, 18 | planned |
 | 24 | Packaging and CI on 3 OSes | 23 | planned |
 | 25 | Hardware-in-the-loop acceptance (owner, real A5) | 24 | planned |
