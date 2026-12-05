@@ -1,6 +1,6 @@
 # Materials and presets
 
-!!! info "Status: partly implemented (Tasks 13, 14 done; 17, 23 planned)"
+!!! info "Status: partly implemented (Tasks 13, 14, 17 done; 23 planned)"
     The material database and preset storage exist in the core library. There is no GUI or CLI for them yet, and the test grid is not implemented.
 
 ## Materials database

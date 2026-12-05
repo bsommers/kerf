@@ -1,6 +1,6 @@
 # Designing
 
-!!! info "Status: importers done (Task 19); canvas and tools planned (Tasks 16, 17)"
+!!! info "Status: importers, canvas and drawing tools done (Tasks 16, 17, 19); not yet tested on hardware"
     SVG, DXF and image import exist in the core library (SVG is flipped to Y-up; each colour becomes a layer). The canvas and tools are not implemented. This page describes the design. Exact menu labels and tool names may change.
 
 ## Canvas

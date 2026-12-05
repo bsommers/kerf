@@ -1,6 +1,6 @@
 # Camera and registration
 
-!!! info "Status: planned (Tasks 21, 22)"
+!!! info "Status: camera calibration, alignment and overlay done (Task 21, tested on synthetic images only); registration dialog planned (Task 22)"
     Nothing on this page is implemented. It describes the design. Camera setup and the rotary overlay both need hardware checks that have not been done.
 
 Two features help you place a design on real material:

@@ -1,7 +1,7 @@
 # Architecture
 
 !!! info "Status: core library partly implemented (plan §3, §5, §10)"
-    Implemented: `kerf.core` (units, geometry, document, project file, config), `kerf.plan` (line, fill, raster, job, rotary, estimate), `kerf.grbl` (protocol, transport, simulator, streamer, controller), `kerf.registration` and `kerf.materials`. `kerf.gcode`, `kerf.importers` and `kerf.app` (with the CLI) too. `kerf.gui` and `kerf.qtbridge` have the window shell, canvas and undo (Task 16). Planned: the rest of the GUI, `kerf.vision`, packaging. See the [Roadmap](roadmap.md). The authority is [plan.md](../specs/001-kerf-laser-app/plan.md); §10 amendments override earlier text.
+    Implemented: `kerf.core` (units, geometry, document, project file, config), `kerf.plan` (line, fill, raster, job, rotary, estimate), `kerf.grbl` (protocol, transport, simulator, streamer, controller), `kerf.registration` and `kerf.materials`. `kerf.gcode`, `kerf.importers` and `kerf.app` (with the CLI) too. `kerf.gui` and `kerf.qtbridge` have the window, canvas, tools, panels and camera dock (Tasks 16, 17, 21); `kerf.vision` and `kerf.app.camera_service` are done (Task 21). Planned: the GUI machine panel and wizards, packaging. See the [Roadmap](roadmap.md). The authority is [plan.md](../specs/001-kerf-laser-app/plan.md); §10 amendments override earlier text.
 
 Kerf is a PySide6 desktop app and a `kerf` CLI over one pure, deterministic planner and emitter. Both front ends reach the same services, so a GUI job and a CLI job produce the same G-code bytes.
 
@@ -48,11 +48,11 @@ The plan's §3 diagram shows `kerf.core`, `kerf.plan` (with `kerf.gcode`), `kerf
 | `kerf.plan` | shapes to polylines, line/fill/raster planners, IR, `plan_job`, `apply_job_transforms`, rotary scale | done (Tasks 5-8) |
 | `kerf.gcode` | `emit_gcode`, `parse_gcode`, `preflight`, headless `render.py` (A17) | done (Task 9) |
 | `kerf.grbl` | protocol parser, transports, `FakeGrbl`, `Streamer`, `Controller` | done (Tasks 10-12) |
-| `kerf.vision`, `kerf.registration` | camera sources, lens calibration, alignment, overlay; point fits | registration fit done (8b); vision planned (21, 22) |
+| `kerf.vision`, `kerf.registration` | camera sources, lens calibration, alignment, overlay; point fits | registration fit done (8b); vision done (21); registration dialog planned (22) |
 | `kerf.importers` | SVG, DXF, image import behind safe parsers | done (Task 19) |
 | `kerf.materials` | SQLite material/recipe database | done (Task 14) |
 | `kerf.app` | services, command registry, batch runner, workflows | done (Task 15) |
-| `kerf.gui`, `kerf.qtbridge` | the only packages allowed to import `PySide6` | shell and canvas done (Task 16); Tasks 17-23 planned |
+| `kerf.gui`, `kerf.qtbridge` | the only packages allowed to import `PySide6` | Tasks 16, 17, 21 done; 18, 20, 22, 23 planned |
 
 ## Layering rule
 

@@ -1,7 +1,7 @@
 # Getting started
 
-!!! info "Status: command line available; GUI window shell only"
-    The `kerf` commands work today (see [Command line](cli.md)). `uv run kerf-gui` opens the window with the bed and honeycomb outline, zoom, pan and undo; drawing tools and machine control come with Tasks 17 and 18. The GUI tour in the second section is the **planned** first-job workflow; most of its buttons do not exist yet.
+!!! info "Status: command line and GUI design tools available; GUI machine control planned (Task 18)"
+    The `kerf` commands work today (see [Command line](cli.md)). `uv run kerf-gui` opens the window with the bed and honeycomb outline, drawing and text tools, layers, properties, the material picker and the camera dock; machine control and the start-job wizard come with Task 18. The GUI tour in the second section is the **planned** first-job workflow; most of its buttons do not exist yet.
 
 ## What you can run today
 
