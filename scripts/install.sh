@@ -143,7 +143,10 @@ do_uninstall() {
       file)
         if [[ -e "$path" || -L "$path" ]]; then act "remove $path" rm -f -- "$path"; fi ;;
       venv)
-        if [[ -d "$path" ]]; then act "remove $path" rm -rf -- "$path"; fi ;;
+        # Only ever delete a Kerf venv: guards against a damaged or edited manifest.
+        if [[ "$path" != /*/lib/kerf || ! -f "$path/pyvenv.cfg" ]]; then
+          say "refusing to remove $path: not a Kerf environment (expected DIR/lib/kerf with pyvenv.cfg)"
+        elif [[ -d "$path" ]]; then act "remove $path" rm -rf -- "$path"; fi ;;
       dir) dirs+=("$path") ;;
       tool)
         if [[ -n "${KERF_INSTALL_PIP:-}" || "$path" == custom ]]; then

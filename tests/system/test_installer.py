@@ -254,6 +254,21 @@ def test_uninstall_removes_exactly_the_manifest_and_keeps_user_data(env: Env) ->
     assert env.run("--uninstall").returncode == 0
 
 
+@pytest.mark.case("IN-04")
+def test_uninstall_refuses_a_manifest_venv_that_is_not_kerf(env: Env) -> None:
+    victim = env.home / "precious"
+    (victim / "keep.txt").parent.mkdir(parents=True)
+    (victim / "keep.txt").write_text("x")
+    env.manifest.parent.mkdir(parents=True, exist_ok=True)
+    env.manifest.write_text(f"venv {victim}\nvenv {env.home}/lib/kerf\n")
+    (env.home / "lib/kerf").mkdir(parents=True)  # right name but no pyvenv.cfg
+    r = env.run("--uninstall")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (victim / "keep.txt").read_text() == "x"
+    assert (env.home / "lib/kerf").is_dir()
+    assert "refusing to remove" in r.stdout
+
+
 @pytest.mark.case("IN-05")
 def test_unit_template_has_hardening_keys() -> None:
     lines = UNIT_TPL.read_text().splitlines()
