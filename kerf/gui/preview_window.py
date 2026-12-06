@@ -7,12 +7,21 @@ a time position chosen with the scrubber. Rapids are pale blue, burns red (darke
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Iterable, Sequence
 
 import numpy as np
-from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPaintEvent, QPen, QResizeEvent
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
 
 from kerf.core.geometry import Rect
 from kerf.gcode.parse import parse_gcode
@@ -21,6 +30,9 @@ from kerf.plan.ir import Move
 
 DEFAULT_RAPID_MM_MIN = 6000.0
 SLIDER_STEPS = 1000
+PLAY_SPEEDS: tuple[int, ...] = (1, 2, 5, 10, 25, 50, 100)
+DEFAULT_PLAY_SPEED = 10
+PLAY_TICK_MS = 33  # about 30 frames a second
 
 
 class PreviewModel:
@@ -51,6 +63,36 @@ class PreviewModel:
     def index_at(self, t_s: float) -> int:
         """Number of segments completed at time ``t_s``."""
         return int(np.searchsorted(self.times, t_s, side="right"))
+
+
+class PlaybackClock:
+    """Job-time playhead for the Play button (Qt-free): advances by wall time x speed."""
+
+    def __init__(self) -> None:
+        self.t_s = 0.0
+        self.total_s = 0.0
+        self.playing = False
+
+    def start(self, total_s: float, at_s: float) -> bool:
+        """Play from ``at_s``; from the end, start over at 0. Returns whether it plays."""
+        self.total_s = max(total_s, 0.0)
+        self.t_s = 0.0 if at_s >= self.total_s else max(at_s, 0.0)
+        self.playing = self.total_s > 0
+        return self.playing
+
+    def pause(self) -> None:
+        self.playing = False
+
+    def seek(self, t_s: float) -> None:
+        self.t_s = min(max(t_s, 0.0), self.total_s)
+
+    def advance(self, wall_dt_s: float, speed: float) -> float:
+        """Move on by ``wall_dt_s`` seconds of wall time; stop at the end of the job."""
+        if self.playing:
+            self.t_s = min(self.t_s + max(wall_dt_s, 0.0) * speed, self.total_s)
+            if self.t_s >= self.total_s:
+                self.playing = False
+        return self.t_s
 
 
 class PreviewCanvas(QWidget):
@@ -141,7 +183,22 @@ class PreviewWindow(QWidget):
         self.time_label = QLabel("Loading...")
         self.time_label.setObjectName("preview_time")
         self.model = PreviewModel([])
+        self.playback = PlaybackClock()
+        self.play_button = QPushButton("Play")
+        self.play_button.setObjectName("preview_play")
+        self.play_button.clicked.connect(self.toggle_play)
+        self.speed_box = QComboBox()
+        self.speed_box.setObjectName("preview_speed")
+        for sp in PLAY_SPEEDS:
+            self.speed_box.addItem(f"{sp}x", sp)
+        self.speed_box.setCurrentIndex(PLAY_SPEEDS.index(DEFAULT_PLAY_SPEED))
+        self.play_timer = QTimer(self)
+        self.play_timer.setInterval(PLAY_TICK_MS)
+        self.play_timer.timeout.connect(self._on_timer)
+        self._last_tick = 0.0
         row = QHBoxLayout()
+        row.addWidget(self.play_button)
+        row.addWidget(self.speed_box)
         row.addWidget(self.slider, 1)
         row.addWidget(self.time_label)
         lay = QVBoxLayout(self)
@@ -169,6 +226,7 @@ class PreviewWindow(QWidget):
         )
 
     def set_model(self, model: PreviewModel) -> None:
+        self._stop_playing()
         self.model = model
         self.canvas.set_model(model)
         self.slider.setValue(SLIDER_STEPS)
@@ -179,5 +237,51 @@ class PreviewWindow(QWidget):
 
     def _on_slider(self, _v: int) -> None:
         t = self.seconds_at_slider()
+        self.playback.seek(t)  # dragging while playing moves the playhead
+        self._show_time(t)
+
+    def _show_time(self, t: float) -> None:
         self.canvas.set_upto(self.model.index_at(t))
         self.time_label.setText(f"{t:.1f} s of {self.model.total_s:.1f} s")
+
+    # ------------------------------------------------------------------ playback
+    def speed(self) -> int:
+        return int(self.speed_box.currentData() or DEFAULT_PLAY_SPEED)
+
+    def toggle_play(self) -> None:
+        if self.playback.playing:
+            self._stop_playing()
+            return
+        if not self.playback.start(self.model.total_s, self.seconds_at_slider()):
+            return
+        self._show_playhead()
+        self.play_button.setText("Pause")
+        self._last_tick = time.monotonic()
+        self.play_timer.start()
+
+    def _stop_playing(self) -> None:
+        self.playback.pause()
+        self.play_timer.stop()
+        self.play_button.setText("Play")
+
+    def _on_timer(self) -> None:
+        now = time.monotonic()
+        dt, self._last_tick = now - self._last_tick, now
+        self.tick(dt)
+
+    def tick(self, wall_dt_s: float) -> None:
+        """Advance playback by ``wall_dt_s`` seconds of wall time (the timer calls this)."""
+        if not self.playback.playing:
+            return
+        t = self.playback.advance(wall_dt_s, self.speed())
+        self._show_playhead()
+        if t >= self.model.total_s:
+            self._stop_playing()
+
+    def _show_playhead(self) -> None:
+        t = self.playback.t_s
+        total = self.model.total_s
+        self.slider.blockSignals(True)  # the slider follows; it must not seek back
+        self.slider.setValue(round(SLIDER_STEPS * t / total) if total > 0 else SLIDER_STEPS)
+        self.slider.blockSignals(False)
+        self._show_time(t)

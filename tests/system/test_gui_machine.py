@@ -32,7 +32,7 @@ from kerf.gui.job_wizard import JobWizard
 from kerf.gui.jog_pad import JogPad
 from kerf.gui.machine_panel import MachinePanel
 from kerf.gui.main_window import MainWindow
-from kerf.gui.preview_window import PreviewWindow
+from kerf.gui.preview_window import SLIDER_STEPS, PlaybackClock, PreviewWindow
 from tests.support.appkit import FakeFarm, make_ctx, simple_doc
 from tests.support.timebox import timebox  # noqa: F401  (autouse fixture)
 
@@ -537,3 +537,82 @@ def test_run_without_connection_does_not_open_a_wizard(
     win.open_start_wizard()
     assert win.wizard is None
     assert shown and "Connect" in shown[0]
+
+
+# ------------------------------------------------------------------------------- UI-12
+
+
+def _loaded_preview(qtbot: QtBot) -> PreviewWindow:
+    prev = PreviewWindow(Rect(0, 0, 100, 100))
+    qtbot.addWidget(prev)
+    prev.show()
+    lines = ["G21", "G90", "G0 X10 Y10", "M4 S500", "G1 X60 Y10 F3000", "G1 X60 Y60", "M5 S0"]
+    prev.load_lines(lines)
+    qtbot.waitUntil(lambda: prev.model.count > 0, timeout=5000)
+    return prev  # total 2 s of burn plus the rapid
+
+
+@pytest.mark.case("UI-12")
+def test_playback_clock_advances_by_speed_and_stops_at_the_end() -> None:
+    clock = PlaybackClock()
+    clock.start(total_s=10.0, at_s=10.0)  # at the end: Play restarts from 0
+    assert clock.t_s == 0.0 and clock.playing
+    assert clock.advance(1.0, speed=2) == pytest.approx(2.0)
+    assert clock.advance(10.0, speed=1) == pytest.approx(10.0)
+    assert not clock.playing  # stops at the end
+    clock.start(total_s=10.0, at_s=4.0)
+    assert clock.t_s == 4.0
+    clock.pause()
+    assert clock.advance(1.0, speed=100) == 4.0  # paused: time does not move
+
+
+@pytest.mark.case("UI-12")
+def test_play_button_animates_the_preview_and_returns_to_play(qtbot: QtBot) -> None:
+    prev = _loaded_preview(qtbot)
+    assert prev.play_button.text() == "Play"
+    assert [prev.speed_box.itemData(i) for i in range(prev.speed_box.count())] == [
+        1,
+        2,
+        5,
+        10,
+        25,
+        50,
+        100,
+    ]
+    prev.speed_box.setCurrentIndex(prev.speed_box.findData(100))
+    prev.play_button.click()  # starts from 0 because the scrubber is at the end
+    assert prev.play_button.text() == "Pause"
+    assert prev.canvas.upto < prev.model.count
+    prev.tick(0.01)  # 1 s of job time at 100x
+    assert 0 < prev.canvas.upto < prev.model.count
+    assert 0 < prev.slider.value() < SLIDER_STEPS
+    prev.tick(1.0)
+    assert prev.canvas.upto == prev.model.count
+    assert prev.slider.value() == SLIDER_STEPS
+    assert prev.play_button.text() == "Play"
+    assert not prev.play_timer.isActive()
+
+
+@pytest.mark.case("UI-12")
+def test_pause_and_scrub_while_playing(qtbot: QtBot) -> None:
+    prev = _loaded_preview(qtbot)
+    prev.slider.setValue(0)
+    prev.speed_box.setCurrentIndex(prev.speed_box.findData(1))
+    prev.play_button.click()
+    assert prev.playback.t_s == 0.0  # not at the end: plays from the scrubber
+    prev.slider.setValue(SLIDER_STEPS // 2)  # dragging moves the playhead
+    assert prev.playback.t_s == pytest.approx(prev.model.total_s / 2, rel=0.01)
+    prev.play_button.click()
+    assert prev.play_button.text() == "Play"
+    before = prev.canvas.upto
+    prev.tick(5.0)
+    assert prev.canvas.upto == before  # paused
+
+
+@pytest.mark.case("UI-12")
+def test_new_job_stops_playback(qtbot: QtBot) -> None:
+    prev = _loaded_preview(qtbot)
+    prev.play_button.click()
+    prev.set_model(prev.model)
+    assert not prev.playback.playing
+    assert prev.play_button.text() == "Play"

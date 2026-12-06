@@ -813,7 +813,7 @@ in the status bar). Esc stops only when RUNNING or PAUSED, and the toolbar Stop 
 **A25 — Coverage gaps (low).** New cases: **C-19** set origin (`G10 L20 P1 X0 Y0`). This writes the persistent G54 to EEPROM, so it is limited to
 explicit user actions. **C-20** go_to, **C-21** home success (`$22=1` fake). **UI-08** mirror/align/distribute/group. **UI-09** Bézier tool.
 **W-02** interval test. **W-03** engrave-then-cut ordering. **M-10** CSV export. **L-07** `check|ports|presets|materials|machine` each
-happy+error. **UI-10** recent files. **UI-11** unsaved-changes and running-job prompts on close. Tiers fixed: UI-04 = perf, UI-06 = perf, PERF-01 = perf.
+happy+error. **UI-10** recent files. **UI-11** unsaved-changes and running-job prompts on close. **UI-12** Preview window Play/Pause at 1x-100x (playhead follows the scrubber, stops at the end, a new job stops playback). Tiers fixed: UI-04 = perf, UI-06 = perf, PERF-01 = perf.
 
 **A26 — Cross-platform goldens (low).** Coordinates are quantised to `10^-decimals` at the IR→emit boundary (`round` half-even), before
 formatting. Dependencies are pinned exactly in `uv.lock`. Vector goldens are byte-identical across OSes. Raster goldens are byte-identical on the

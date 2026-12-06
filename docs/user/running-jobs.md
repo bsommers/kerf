@@ -72,6 +72,8 @@ Run starts with **Ctrl+Enter**, which opens the wizard. The Start button stays b
 5. **Frame.**
 6. **Start.**
 
+The wizard's **Preview...** button opens the Preview window. It draws the job from the G-code Kerf will send, with a scrubber for the time position. **Play** animates the job from the scrubber's position (from the start if the scrubber is at the end) at 1x, 2x, 5x, 10x (the default), 25x, 50x or 100x; **Pause** stops it, and dragging the scrubber while it plays moves the playhead. This replays the toolpath on screen only. To dry-run the whole machine flow, use the Virtual A5 below.
+
 ## Pause, resume, stop
 
 | Action | Key |
