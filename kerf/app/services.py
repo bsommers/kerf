@@ -39,6 +39,7 @@ from kerf.grbl.controller import (
     StatusUpdated,
 )
 from kerf.grbl.protocol import MachineState, StatusReport
+from kerf.grbl.transport import Transport
 from kerf.plan.job import JobContext, JobPlan, apply_job_transforms, plan_job
 
 log = logging.getLogger(__name__)
@@ -299,6 +300,10 @@ class MachineSession:
         self.controller = Controller(
             lambda: ctx.open_transport(port, machine.baud), self._on_event, 20.0, profile=machine
         )
+
+    @property
+    def transport(self) -> Transport | None:
+        return self.controller.transport
 
     def _on_event(self, ev: ControllerEvent) -> None:
         self.log(ev)

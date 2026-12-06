@@ -24,12 +24,14 @@ from kerf.app.autosave import AutosaveStore, RecoveryOffer
 from kerf.app.commands import REGISTRY
 from kerf.app.context import AppContext
 from kerf.app.services import DocumentService
+from kerf.app.simulator import VIRTUAL_URL
 from kerf.app.workflows import engrave_then_cut
 from kerf.core.assets import AssetStore
 from kerf.core.document import CutSettings, Document, Layer
 from kerf.core.errors import KerfError
 from kerf.core.project import load_project, save_project
 from kerf.core.units import Unit
+from kerf.grbl.fake import FakeGrbl
 from kerf.gui.autosave import AutosaveController
 from kerf.gui.batch_window import BatchWindow
 from kerf.gui.camera_dock import CameraDock
@@ -42,6 +44,7 @@ from kerf.gui.material_dialog import run_material_dialog
 from kerf.gui.properties import PropertiesPanel
 from kerf.gui.rotary_dialog import RotaryDialog
 from kerf.gui.signals import GuiSignals
+from kerf.gui.simulator_window import SimulatorWindow
 from kerf.gui.testgrid_dialog import IntervalTestDialog, TestGridDialog
 from kerf.gui.tools import ToolManager
 from kerf.gui.undo import DocumentEditor
@@ -203,6 +206,7 @@ class MainWindow(QMainWindow):
             ("job.frame", panel.request_frame),
             ("machine.home", panel.home),
             ("machine.unlock", panel.unlock),
+            ("machine.virtual", self.connect_virtual),
             ("registration", self.open_registration),
         ):
             machine_menu.addAction(self._bind(cid, slot))
@@ -291,6 +295,9 @@ class MainWindow(QMainWindow):
         order.triggered.connect(lambda _c=False: self.apply_engrave_then_cut())
         tools.addAction(order)
         self.batch_window: BatchWindow | None = None
+        self.simulator_window: SimulatorWindow | None = None
+        self._sim_pending = False
+        self.machine_panel.connection_changed.connect(self._on_connection)
         self.recovery_prompt: Callable[[RecoveryOffer], bool] = self._ask_recovery
         self.autosave = AutosaveController(
             AutosaveStore(self.ctx.data_dir),
@@ -301,6 +308,39 @@ class MainWindow(QMainWindow):
             lambda text: self.statusBar().showMessage(text, 8000),
             parent=self,
         )
+
+    def connect_virtual(self) -> None:
+        """Connect the Machine dock to the in-process simulator and show the Virtual A5 window.
+
+        Jobs still go through the Machine dock's JobService (preflight and safety ack)."""
+        panel = self.machine_panel
+        if panel.session is None:
+            self._sim_pending = True
+            panel.connect_machine(VIRTUAL_URL)
+        elif isinstance(panel.session.transport, FakeGrbl):
+            self._attach_simulator()
+        else:
+            self.statusBar().showMessage("Disconnect from the machine first.", 8000)
+
+    def _on_connection(self, connected: bool) -> None:
+        if not connected:
+            self._sim_pending = False
+            if self.simulator_window is not None:
+                self.simulator_window.detach()
+        elif self._sim_pending:
+            self._sim_pending = False
+            self._attach_simulator()
+
+    def _attach_simulator(self) -> None:
+        session = self.machine_panel.session
+        fake = session.transport if session is not None else None
+        if not isinstance(fake, FakeGrbl):
+            return
+        if self.simulator_window is None:
+            self.simulator_window = SimulatorWindow(self.machine, self)
+        self.simulator_window.attach(fake)
+        self.simulator_window.show()
+        self.simulator_window.raise_()
 
     def _show_batch(self) -> None:
         self.open_batch_window()
@@ -552,6 +592,8 @@ class MainWindow(QMainWindow):
             discard = choice is CloseChoice.DISCARD
         if self.batch_window is not None:
             self.batch_window.close()
+        if self.simulator_window is not None:
+            self.simulator_window.close()
         if discard or self.undo_stack.isClean():
             self.autosave.discard(self.path)  # saved or deliberately dropped: nothing to recover
         self.autosave.stop()

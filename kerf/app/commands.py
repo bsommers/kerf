@@ -765,6 +765,7 @@ register("ports", "List ports", PortsParams, _ports, cli="ports")
 register("machine.probe", "Probe machine", ProbeParams, _probe, cli="probe")
 register("machine.home", "Home", NoParams, _home, shortcut="Ctrl+H", cli="home")
 register("machine.unlock", "Unlock", NoParams, _unlock, cli="unlock")
+register("machine.virtual", "Connect Virtual A5 (simulator)", NoParams, _gui_only)
 register("machine.jog", "Jog", NoParams, _gui_only)
 register("job.frame", "Frame", FrameParams, _frame, shortcut="Ctrl+F", cli="frame",
          fires_laser=True)  # fmt: skip

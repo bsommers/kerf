@@ -888,3 +888,12 @@ New cases: **IN-01** `--dry-run` into a temp HOME changes nothing; **IN-02** ins
 entry, unit and manifest; `kerf --version` runs from the wrapper; **IN-03** re-run is idempotent; **IN-04** `--uninstall` removes exactly the
 manifest, keeps user data; **IN-05** unit file passes `systemd-analyze verify` (skipped when unavailable) and contains the hardening keys;
 **IN-06** shellcheck clean (skipped when unavailable); `--udev` without root refuses before writing.
+
+**A30 — Virtual A5 dry-run simulator (owner directive, 2026-12-05).** `FakeGrbl` records each planned move with the laser power as a 0..1
+fraction of `$30` (0 for rapids in laser mode, jogs and laser off; M3 and M4 both burn only while moving), keeps a capped trace
+(`trace_since`, `head`, `motion_state`) and `set_time_scale` rescales the remaining time mid-job. Machine > "Connect Virtual A5 (simulator)"
+connects the Machine dock to `fake://?time_scale=1&homing=0` and opens `SimulatorWindow`, which shows the bed, the honeycomb area, the head and
+the burn marks live at 1x to 100x. Jobs go through `JobService` with preflight and the safety acknowledgement exactly as on hardware.
+New cases: **SIM-01** burn vs rapid power in the trace (M3/M4/M5, S scaling); **SIM-02** `set_time_scale` mid-job; **SIM-03** trace cap keeps
+indices monotonic; **SIM-04** window draws burn pixels, speed selector sets the time scale; **SIM-05** menu action connects, opens the window,
+disconnect detaches; **SIM-06** a full job through `JobService` ends READY.

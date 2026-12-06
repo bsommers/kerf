@@ -86,6 +86,21 @@ class _Seg:
     t0: float
     t1: float
     jog: bool
+    power: float = 0.0  # laser power as a 0..1 fraction of $30 while this segment runs
+
+
+@dataclass(frozen=True, slots=True)
+class TraceSeg:
+    """One piece of head travel for the Virtual A5: power is 0..1 (0 = rapid, jog or laser off)."""
+
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    power: float
+
+
+TRACE_CAP = 1_000_000
 
 
 @dataclass(slots=True)
@@ -109,7 +124,11 @@ class FakeGrbl:
         *,
         faults: FakeFaults | None = None,
         clock: Callable[[], float] = time.monotonic,
+        trace_cap: int = TRACE_CAP,
     ) -> None:
+        self.trace_cap = max(trace_cap, 1)
+        self._trace: list[_Seg] = []
+        self._trace_off = 0  # absolute index of _trace[0]; only ever grows
         self.settings: dict[int, str] = {**DEFAULT_SETTINGS, **(settings or {})}
         self.rx_buffer = rx_buffer
         self.time_scale = time_scale
@@ -192,6 +211,8 @@ class FakeGrbl:
     # ---- machine state -------------------------------------------------------
 
     def _reset_machine(self) -> None:
+        self._trace_off += len(self._trace)
+        self._trace.clear()
         self._alarm = False
         self._pos = (0.0, 0.0, 0.0)  # position once all segments are done
         self._planned = (0.0, 0.0, 0.0)
@@ -204,6 +225,7 @@ class FakeGrbl:
         self._feed = 0.0
         self._spindle = 0.0
         self._spindle_on = False
+        self._spindle_mode = 3
         self._absolute = True
         self._reports = 0
         self._opened_at = 0.0
@@ -229,6 +251,14 @@ class FakeGrbl:
 
     def _stop_motion(self) -> None:
         cur = self._position()
+        eff = self._eff()
+        queued = self._motion.segs
+        unstarted = {id(g) for g in queued if g.t0 >= eff}
+        for g in queued:
+            if g.t0 < eff < g.t1:  # in progress: the trace now ends where the head stopped
+                g.end, g.t1 = cur, eff
+        while self._trace and id(self._trace[-1]) in unstarted:
+            self._trace.pop()
         self._motion.segs.clear()
         self._pos = self._planned = cur
 
@@ -291,7 +321,11 @@ class FakeGrbl:
         self._buf.clear()
         self._pending = 0
         self._held = False
-        self._held_total = self.clock()
+        self._held_total = self.clock()  # the effective clock restarts at 0
+        for g in reversed(self._trace):  # everything traced so far is now in the past
+            if g.t1 <= 0:
+                break
+            g.t0, g.t1 = min(g.t0, 0.0), min(g.t1, 0.0)
         self._spindle = 0.0
         self._spindle_on = False
         if moving:
@@ -427,6 +461,7 @@ class FakeGrbl:
                 m = int(val)
                 if m in (3, 4):
                     self._spindle_on = True
+                    self._spindle_mode = m
                 elif m == 5:
                     self._spindle_on = False
         if jog:
@@ -448,10 +483,27 @@ class FakeGrbl:
         if has_motion and axes:
             if not rapid and self._feed <= 0:
                 return ["error:22"]
-            self._move(axes, absolute, RAPID_MM_MIN if rapid else self._feed, jog)
+            self._move(axes, absolute, RAPID_MM_MIN if rapid else self._feed, jog, rapid)
         return ["ok"]
 
-    def _move(self, axes: dict[str, float], absolute: bool, feed: float, jog: bool) -> None:
+    def _burn_power(self, *, rapid: bool, jog: bool) -> float:
+        """0..1 laser power for a move. M3 and M4 both burn only while moving; in laser mode
+        ($32=1) the laser is off during G0 rapids, otherwise it follows the spindle."""
+        if jog or not self._spindle_on:
+            return 0.0
+        if rapid and self.settings.get(32) == "1":
+            return 0.0
+        smax = float(self.settings.get(30, "1000") or 0)
+        return min(max(self._spindle / smax, 0.0), 1.0) if smax > 0 else 0.0
+
+    def _move(
+        self,
+        axes: dict[str, float],
+        absolute: bool,
+        feed: float,
+        jog: bool,
+        rapid: bool = False,
+    ) -> None:
         cur = self._planned
         tgt = list(cur)
         for i, ax in enumerate("XYZ"):
@@ -461,14 +513,87 @@ class FakeGrbl:
         dist = math.dist(cur, end)
         self._planned = end
         dur = dist / (feed / 60.0) * self.time_scale
+        power = self._burn_power(rapid=rapid, jog=jog)
+        eff = self._eff()
         if dur <= 0 or self.time_scale <= 0:
+            seg = _Seg(cur, end, eff, eff, jog, power)
             if not self._motion.segs:
                 self._pos = end
             else:
-                eff = self._eff()
-                self._motion.segs.append(_Seg(cur, end, eff, eff, jog))
+                self._motion.segs.append(seg)
+            self._record(seg)
             return
         segs = self._motion.segs
-        eff = self._eff()
         t0 = max(eff, segs[-1].t1) if segs else eff
-        segs.append(_Seg(cur, end, t0, t0 + dur, jog))
+        seg = _Seg(cur, end, t0, t0 + dur, jog, power)
+        segs.append(seg)
+        self._record(seg)
+
+    def _record(self, seg: _Seg) -> None:
+        self._trace.append(seg)
+        extra = len(self._trace) - self.trace_cap
+        if extra > 0 and extra >= max(self.trace_cap // 8, 1):  # drop in chunks, not one by one
+            del self._trace[:extra]
+            self._trace_off += extra
+
+    # ---- Virtual A5 support: live trace, head and speed ---------------------------------
+
+    def set_time_scale(self, scale: float) -> None:
+        """Change the speed mid-job: remaining time of queued and running segments rescales."""
+        scale = max(float(scale), 0.0)
+        with self._cond:
+            old = self.time_scale
+            eff = self._eff()
+            self.time_scale = scale
+            if old > 0 and scale != old:
+                k = scale / old
+                for seg in self._trace:
+                    if seg.t1 > eff:
+                        seg.t0 = eff + (seg.t0 - eff) * k
+                        seg.t1 = eff + (seg.t1 - eff) * k
+            self._cond.notify_all()
+
+    def motion_state(self) -> str:
+        """Machine state word (Idle, Run, Jog, Hold, Alarm) without side effects."""
+        with self._cond:
+            if self._alarm:
+                return "Alarm"
+            if self._held:
+                return "Hold"
+            self._position()
+            if self._motion.segs:
+                return "Jog" if self._motion.segs[0].jog else "Run"
+            return "Idle"
+
+    def head(self) -> tuple[float, float, float, float]:
+        """Current head position (machine coordinates) and laser power as a 0..1 fraction."""
+        with self._cond:
+            x, y, z = self._position()
+            power = 0.0
+            if not self._held and self._motion.segs:
+                power = self._motion.segs[0].power
+            return (x, y, z, power)
+
+    def trace_since(self, index: int, limit: int | None = None) -> tuple[int, list[TraceSeg]]:
+        """Segments that have started, from absolute ``index``. The running one is clipped to the
+        head and returned again next time (the returned index points at it)."""
+        with self._cond:
+            eff = self._eff()
+            self._position()
+            i = max(index, self._trace_off) - self._trace_off
+            out: list[TraceSeg] = []
+            n = len(self._trace)
+            while i < n and (limit is None or len(out) < limit):
+                g = self._trace[i]
+                if g.t0 > eff:
+                    break
+                if g.t1 <= eff:
+                    out.append(TraceSeg(g.start[0], g.start[1], g.end[0], g.end[1], g.power))
+                    i += 1
+                    continue
+                f = (eff - g.t0) / (g.t1 - g.t0)
+                ex = g.start[0] + (g.end[0] - g.start[0]) * f
+                ey = g.start[1] + (g.end[1] - g.start[1]) * f
+                out.append(TraceSeg(g.start[0], g.start[1], ex, ey, g.power))
+                break
+            return (self._trace_off + i, out)

@@ -23,6 +23,7 @@ TABLE: list[tuple[str, str | None, str | None, bool]] = [
     ("machine.probe", None, "probe", False),
     ("machine.home", "Ctrl+H", "home", False),
     ("machine.unlock", None, "unlock", False),
+    ("machine.virtual", None, None, False),
     ("machine.jog", None, None, False),
     ("job.frame", "Ctrl+F", "frame", True),
     ("machine.fire", None, None, True),

@@ -363,6 +363,11 @@ class Controller:
         return self._state
 
     @property
+    def transport(self) -> Transport | None:
+        """The open transport (the Virtual A5 reaches the in-process fake through it)."""
+        return self._transport
+
+    @property
     def last_status(self) -> StatusReport | None:
         return self._last_status
 

@@ -1,7 +1,7 @@
 # Running jobs
 
-!!! info "Status: command line (Tasks 12, 15) and the GUI Machine dock and wizard (Task 18) available"
-    `kerf run`, `frame`, `home` and `unlock` and the GUI controls work against the simulator. They have not been tested on a real A5 yet (Task 25). Where the specification does not give exact wording or layout, this page says so.
+!!! info "Status: command line (Tasks 12, 15), the GUI Machine dock and wizard (Task 18) and the Virtual A5 dry-run window available"
+    `kerf run`, `frame`, `home` and `unlock` and the GUI controls work against the simulator, and Machine > Connect Virtual A5 lets you watch a job run on screen. They have not been tested on a real A5 yet (Task 25). Where the specification does not give exact wording or layout, this page says so.
 
 !!! warning
     Read [Safety](safety.md) first. Wear eye protection rated for the laser's wavelength, keep the machine in sight, and use scrap material while testing.
@@ -11,6 +11,12 @@
 Kerf lists serial ports with CH340 and CP210x adapters first, and can auto-detect the port. You pick the port, Kerf opens it at the profile's baud rate, reads the start-up banner, and reads the controller settings (`$$`) and version (`$I`). When the board does not send a banner within about 2.5 s, Kerf sends a line break and `$I` to wake it.
 
 The status area shows the machine state and position in your display unit.
+
+## Virtual A5 (dry run)
+
+**Machine > Connect Virtual A5 (simulator)** connects the Machine dock to Kerf's built-in GRBL simulator and opens a window showing the A5 bed (and the 380 x 284 mm honeycomb area as a dashed outline). It is a dry run: no hardware is involved and nothing can fire. Start a job as usual (Ctrl+Enter); it goes through the same planning, preflight, safety acknowledgement and streaming as on a real machine, and you watch the head move and burn marks appear. Burns are red (darker means more power) and rapid moves are pale blue; a glow around the head marker shows the laser is on.
+
+The **Speed** box plays the job at 1x (real time), 2x, 5x, 10x, 25x, 50x or 100x, and you can change it while a job runs. Labels show the head position, machine state and laser power. **Clear trail** wipes the marks without touching the job. Disconnecting detaches the window; its image stays until you clear it or connect again.
 
 ## Console
 
