@@ -1,6 +1,6 @@
 # Running jobs
 
-!!! info "Status: command line (Tasks 12, 15), the GUI Machine dock and wizard (Task 18) and the Virtual A5 dry-run window available"
+!!! info "Status: command line (Tasks 12, 15), the GUI Machine dock and wizard (Task 18) the Virtual A5 dry-run window and `kerf simulate` available"
     `kerf run`, `frame`, `home` and `unlock` and the GUI controls work against the simulator, and Machine > Connect Virtual A5 lets you watch a job run on screen. They have not been tested on a real A5 yet (Task 25). Where the specification does not give exact wording or layout, this page says so.
 
 !!! warning
@@ -17,6 +17,8 @@ The status area shows the machine state and position in your display unit.
 **Machine > Connect Virtual A5 (simulator)** connects the Machine dock to Kerf's built-in GRBL simulator and opens a window showing the A5 bed (and the 380 x 284 mm honeycomb area as a dashed outline). It is a dry run: no hardware is involved and nothing can fire. Start a job as usual (Ctrl+Enter); it goes through the same planning, preflight, safety acknowledgement and streaming as on a real machine, and you watch the head move and burn marks appear. Burns are red (darker means more power) and rapid moves are pale blue; a glow around the head marker shows the laser is on.
 
 The **Speed** box plays the job at 1x (real time), 2x, 5x, 10x, 25x, 50x or 100x, and you can change it while a job runs. Labels show the head position, machine state and laser power. **Clear trail** wipes the marks without touching the job. Disconnecting detaches the window; its image stays until you clear it or connect again.
+
+From a terminal, `kerf simulate PROJECT` does the same dry run without a window and reports the burn and travel lengths and the machine time; `--png FILE` saves an image of what ran (see [Command line](cli.md#simulate)).
 
 ## Console
 

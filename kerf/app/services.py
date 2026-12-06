@@ -337,9 +337,17 @@ class MachineSession:
             self.controller.disconnect()
 
 
-def wait_job(handle: JobHandle, controller: Controller, poll: float = 0.1) -> None:
-    """Block until JobFinished (A8). Raises MachineFault on failure; KeyboardInterrupt passes."""
+def wait_job(
+    handle: JobHandle,
+    controller: Controller,
+    poll: float = 0.1,
+    on_tick: Callable[[], None] | None = None,
+) -> None:
+    """Block until JobFinished (A8). Raises MachineFault on failure; KeyboardInterrupt passes.
+    ``on_tick`` runs after every poll that finds the job still going."""
     while not handle.wait(poll):
+        if on_tick is not None:
+            on_tick()
         if controller.state in (ControllerState.DISCONNECTED, ControllerState.ERROR):
             if handle.wait(2.0):
                 break

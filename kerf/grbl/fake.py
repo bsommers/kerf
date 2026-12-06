@@ -129,6 +129,7 @@ class FakeGrbl:
         self.trace_cap = max(trace_cap, 1)
         self._trace: list[_Seg] = []
         self._trace_off = 0  # absolute index of _trace[0]; only ever grows
+        self.motion_seconds = 0.0  # unscaled time of every planned move (job time at 1x)
         self.settings: dict[int, str] = {**DEFAULT_SETTINGS, **(settings or {})}
         self.rx_buffer = rx_buffer
         self.time_scale = time_scale
@@ -512,6 +513,7 @@ class FakeGrbl:
         end = (tgt[0], tgt[1], tgt[2])
         dist = math.dist(cur, end)
         self._planned = end
+        self.motion_seconds += dist / (feed / 60.0)
         dur = dist / (feed / 60.0) * self.time_scale
         power = self._burn_power(rapid=rapid, jog=jog)
         eff = self._eff()

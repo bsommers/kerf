@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 import time
@@ -36,6 +37,7 @@ from kerf.core.machine import MachineProfile
 from kerf.core.project import load_project, save_project
 from kerf.core.units import Unit, format_length, parse_length
 from kerf.grbl.controller import Controller, ControllerState
+from kerf.grbl.transport import open_transport
 from kerf.registration.fit import RegistrationError, fit_points
 from kerf.registration.points import read_points
 
@@ -336,6 +338,105 @@ def _run(ctx: AppContext, p: RunParams) -> Result:
             return _interrupted(ms, "job")
     data = {"ok": True, "lines": run.lines, "est_seconds": run.plan.est_seconds}
     return Result(data, f"job complete ({run.lines} lines)", notes=_warn_notes(run.issues))
+
+
+class SimulateParams(Params):
+    project: Path
+    speed: float | None = None
+    instant: bool = False
+    png: Path | None = None
+    px_per_mm: float = 2.0
+    origin: str | None = None
+    anchor: str | None = None
+
+
+def _simulate(ctx: AppContext, p: SimulateParams) -> Result:
+    from kerf.app import simulator as sim
+
+    try:
+        speed = sim.check_speed(p.speed, p.instant)
+    except ValueError as exc:
+        raise UsageError(str(exc)) from exc
+    port = ctx.options.port
+    if port is not None and not port.startswith("fake:"):
+        raise UsageError(
+            "simulate always uses the built-in simulator; drop --port (or use fake://)"
+        )
+    if p.png is not None:
+        if not 0 < p.px_per_mm <= sim.MAX_PNG_PX_PER_MM:
+            raise UsageError(
+                f"--px-per-mm must be greater than 0 and at most {sim.MAX_PNG_PX_PER_MM:g}"
+            )
+        if not p.png.resolve().parent.is_dir():
+            raise UsageError(f"cannot write {p.png}: the folder does not exist")
+    opts = job_options(ctx, p.origin, p.anchor, None, None)
+    doc, assets = load_project(p.project)
+    machine = ctx.machine_profile()
+    fakes: list[Any] = []
+
+    def opener(url: str, baud: int) -> Any:
+        fakes.append(open_transport(url, baud))  # always the simulator, whatever ctx would open
+        return fakes[-1]
+
+    sctx = dataclasses.replace(ctx, open_transport=opener)
+    url = sim.fake_url(speed)
+    started = time.monotonic()
+    shown = started
+    with MachineSession(sctx, url, machine) as ms:
+        fake = fakes[0]
+        bed = Rect(0.0, 0.0, machine.bed_w_mm, machine.bed_h_mm)
+        try:
+            rec = sim.TraceRecorder(fake, bed if p.png is not None else None, p.px_per_mm)
+        except ValueError as exc:
+            raise UsageError(str(exc)) from exc
+        jobs = JobService(sctx, ms)
+        try:
+            run = jobs.start(doc, assets, opts, confirm_safety=True)  # nothing here can fire
+
+            def tick() -> None:
+                nonlocal shown
+                rec.pull()
+                if not ctx.options.quiet and time.monotonic() - shown >= 1.0:
+                    shown = time.monotonic()
+                    done, total = run.handle.progress()
+                    print(f"kerf: simulating: {done}/{total} lines", file=sys.stderr)
+
+            wait_job(run.handle, ms.controller, on_tick=tick)
+            end = time.monotonic() + 5.0
+            while fake.motion_state() == "Run" and time.monotonic() < end:
+                time.sleep(0.01)
+            rec.pull()
+        except KeyboardInterrupt:
+            return _interrupted(ms, "simulation")
+    wall = time.monotonic() - started
+    st = rec.stats
+    data: dict[str, Any] = {
+        "ok": True,
+        "lines": run.lines,
+        "speed": None if speed <= 0 else speed,
+        "instant": speed <= 0,
+        "machine_seconds": round(fake.motion_seconds, 3),
+        "est_seconds": run.plan.est_seconds,
+        "wall_seconds": round(wall, 3),
+        "burn_mm": round(st.burn_mm, 3),
+        "travel_mm": round(st.travel_mm, 3),
+        "max_power_pct": round(st.max_power * 100, 1),
+        "segments": st.segments,
+        "png": None,
+    }
+    notes = _warn_notes(run.issues)
+    if rec.truncated:
+        notes.append("warning: the simulator trace overflowed; lengths are incomplete")
+    text = [
+        f"simulated {run.lines} lines: burn {st.burn_mm:.1f} mm, travel {st.travel_mm:.1f} mm, "
+        f"max power {st.max_power * 100:.0f}%",
+        f"machine time {fake.motion_seconds:.1f} s, wall time {wall:.1f} s",
+    ]
+    if p.png is not None:
+        atomic_write(p.png, rec.png_bytes())
+        data["png"] = str(p.png)
+        text.append(f"wrote {p.png}")
+    return Result(data, "\n".join(text), notes=notes)
 
 
 class FrameParams(Params):
@@ -767,6 +868,7 @@ register("machine.home", "Home", NoParams, _home, shortcut="Ctrl+H", cli="home")
 register("machine.unlock", "Unlock", NoParams, _unlock, cli="unlock")
 register("machine.virtual", "Connect Virtual A5 (simulator)", NoParams, _gui_only)
 register("machine.jog", "Jog", NoParams, _gui_only)
+register("job.simulate", "Simulate job (dry run)", SimulateParams, _simulate, cli="simulate")
 register("job.frame", "Frame", FrameParams, _frame, shortcut="Ctrl+F", cli="frame",
          fires_laser=True)  # fmt: skip
 register("machine.fire", "Fire (hold)", NoParams, _gui_only, fires_laser=True)

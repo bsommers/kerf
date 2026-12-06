@@ -110,6 +110,18 @@ def _bindings() -> dict[str, Binding]:
         _origin(p)
         project(p)
 
+    def simulate_cfg(p: argparse.ArgumentParser) -> None:
+        g = p.add_mutually_exclusive_group()
+        g.add_argument("--speed", type=float, metavar="N",
+                       help="playback speed, greater than 0 up to 1000 (default 100)")  # fmt: skip
+        g.add_argument("--instant", action="store_true", help="no motion delay at all")
+        p.add_argument("--png", type=Path, metavar="FILE", help="PNG of what the simulator ran")
+        p.add_argument(
+            "--px-per-mm", type=float, default=2.0, metavar="N", help="default 2, max 10"
+        )
+        _origin(p)
+        project(p)
+
     def batch_cfg(p: argparse.ArgumentParser) -> None:
         _confirm(p)
         p.add_argument("--resume", action="store_true", help="continue a partial run")
@@ -196,6 +208,10 @@ def _bindings() -> dict[str, Binding]:
                          simple("job.frame", "project", "confirm_safety", "power")),
         "run": Binding("job.run", "run a project on the machine", run_cfg,
                        simple("job.run", "project", "confirm_safety", "origin", "anchor")),
+        "simulate": Binding("job.simulate", "dry-run a project on the built-in simulator",
+                            simulate_cfg,
+                            simple("job.simulate", "project", "speed", "instant", "png",
+                                   "px_per_mm", "origin", "anchor")),
         "batch": Binding("batch.run", "run a batch file", batch_cfg,
                          simple("batch.run", "batchfile", "confirm_safety", "resume")),
         "server": Binding("server", "headless job server: " + _SERVER_ACTIONS, server_cfg,

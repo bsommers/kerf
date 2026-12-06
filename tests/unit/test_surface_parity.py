@@ -28,6 +28,7 @@ TABLE: list[tuple[str, str | None, str | None, bool]] = [
     ("job.frame", "Ctrl+F", "frame", True),
     ("machine.fire", None, None, True),
     ("job.run", "Ctrl+Enter", "run", True),
+    ("job.simulate", None, "simulate", False),
     ("job.pause", "Space", None, False),
     ("job.stop", "Esc", None, False),
     ("batch.run", None, "batch", True),

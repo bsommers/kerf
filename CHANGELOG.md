@@ -2,6 +2,11 @@
 
 All notable changes to Kerf are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+- `kerf simulate`: the command-line Virtual A5. Dry-runs a project through the real job path (plan, preflight, G-code, streaming) on the built-in simulator with no hardware; reports lines, burn and travel length, max power and machine time (`--speed N` or `--instant`, `--json`), and `--png FILE` draws what ran.
+
 ## 0.1.0 (2026-12-06), pre-release
 
 First public pre-release. **Not yet tested on a real laser:** everything below has been verified against Kerf's built-in GRBL simulator only. Hardware-in-the-loop testing on the ATOMSTACK A5 comes before 1.0. Do not leave a running laser unattended, and wear eyewear rated for your laser.
