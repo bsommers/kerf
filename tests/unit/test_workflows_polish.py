@@ -19,7 +19,7 @@ from kerf.core.document import CutSettings, Layer
 from tests.support.appkit import simple_doc
 
 
-@pytest.mark.case("W-01")
+@pytest.mark.case("W-02")
 def test_interval_test_has_one_fill_layer_per_interval() -> None:
     doc = make_interval_test([0.05, 0.1, 0.2], 3000, 30, 10, 3)
     fills = [la for la in doc.layers if la.mode == "fill"]
@@ -31,7 +31,7 @@ def test_interval_test_has_one_fill_layer_per_interval() -> None:
     assert xs == sorted(xs) and xs[1] - xs[0] == pytest.approx(13)
 
 
-@pytest.mark.case("W-01")
+@pytest.mark.case("W-02")
 @pytest.mark.parametrize(
     "args",
     [
@@ -58,7 +58,7 @@ def _layer(lid: str, mode: str) -> Layer:
     )
 
 
-@pytest.mark.case("W-01")
+@pytest.mark.case("W-03")
 def test_engrave_then_cut_puts_line_layers_last_and_is_stable() -> None:
     layers = [_layer("cut1", "line"), _layer("e1", "fill"), _layer("cut2", "line")]
     layers.append(_layer("img", "image"))

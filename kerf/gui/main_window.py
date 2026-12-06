@@ -67,6 +67,9 @@ def new_document(name: str = "Untitled") -> Document:
     return Document(id=uuid.uuid4(), name=name, layers=[layer], created_at=now, modified_at=now)
 
 
+RECENT_MAX = 10  # matches the AppPrefs.recent_files limit
+
+
 class CloseChoice(Enum):
     SAVE = auto()
     DISCARD = auto()
@@ -173,6 +176,12 @@ class MainWindow(QMainWindow):
             ("project.save", self.save_dialog),
         ):
             file_menu.addAction(self._bind(cid, slot))
+        self.recent_menu = file_menu.addMenu("Open &Recent")
+        self.recent_menu.setObjectName("menu_recent")
+        self.recent_clear_action = QAction("Clear List", self)
+        self.recent_clear_action.triggered.connect(self.clear_recent_files)
+        self.recent_menu.aboutToShow.connect(self._fill_recent_menu)
+        self._fill_recent_menu()
         file_menu.addSeparator()
         quit_action = QAction("Quit", self)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
@@ -395,6 +404,7 @@ class MainWindow(QMainWindow):
     def open_project(self, path: Path) -> None:
         doc, assets = load_project(Path(path))
         self._load(doc, assets, Path(path))
+        self._remember_recent(Path(path))
 
     def save_project_to(self, path: Path) -> None:
         save_project(self.service.document, self.service.assets, Path(path))
@@ -402,6 +412,41 @@ class MainWindow(QMainWindow):
         self.path = Path(path)
         self.undo_stack.setClean()
         self._update_title()
+        self._remember_recent(Path(path))
+
+    # ------------------------------------------------------------------ recent files
+    def _remember_recent(self, path: Path) -> None:
+        """Put ``path`` first in the recent list: no duplicates, at most RECENT_MAX entries."""
+        entry = str(path.resolve())
+        prefs = self.ctx.prefs()
+        recent = [entry, *(p for p in prefs.recent_files if p != entry)][:RECENT_MAX]
+        if recent != prefs.recent_files:
+            self.ctx.config.save_prefs(prefs.model_copy(update={"recent_files": recent}))
+
+    def clear_recent_files(self) -> None:
+        prefs = self.ctx.prefs()
+        if prefs.recent_files:
+            self.ctx.config.save_prefs(prefs.model_copy(update={"recent_files": []}))
+        self._fill_recent_menu()
+
+    def _fill_recent_menu(self) -> None:
+        """Rebuild File > Open Recent from the prefs, leaving out files that no longer exist."""
+        menu = self.recent_menu
+        menu.clear()
+        existing = [p for p in self.ctx.prefs().recent_files if Path(p).is_file()]
+        for i, entry in enumerate(existing, start=1):
+            action = menu.addAction(f"&{i % 10} {Path(entry).name}")
+            action.setData(entry)
+            action.setStatusTip(entry)
+            action.setToolTip(entry)
+            action.triggered.connect(lambda _checked=False, p=entry: self._open_recent(Path(p)))
+        if existing:
+            menu.addSeparator()
+        menu.addAction(self.recent_clear_action)
+        self.recent_clear_action.setEnabled(bool(existing))
+
+    def _open_recent(self, path: Path) -> None:
+        self._guard(lambda: self.open_project(path))
 
     def _load(self, doc: Document, assets: AssetStore, path: Path | None) -> None:
         self.autosave.discard(self.path)

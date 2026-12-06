@@ -211,7 +211,7 @@ def test_fire_needs_the_safety_acknowledgement(qtbot: QtBot, tmp_path: Path) -> 
     assert not panel.controller.safety_ack
 
 
-@pytest.mark.case("UI-03")
+@pytest.mark.case("UI-07")
 def test_stop_and_esc_reach_controller_stop(
     qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
