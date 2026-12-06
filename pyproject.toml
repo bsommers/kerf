@@ -58,6 +58,10 @@ path = "kerf/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["kerf"]
 
+[tool.hatch.build.targets.sdist]
+# Local caches and tool folders never belong in the source release.
+exclude = [".cache", ".claude", ".codegraph", "graphify-out", "site", "build", "dist"]
+
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
