@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 from pathlib import Path
@@ -131,10 +132,12 @@ def test_frame_callback_is_throttled_and_survives_errors(tmp_path: Path) -> None
 
     col2 = Collector()
     svc2 = _service(tmp_path, ScriptedCamera([_frame(6)], repeat_last=True), col2)
+    t0 = time.monotonic()
     svc2.start()
     time.sleep(0.55)
     svc2.stop()
-    assert 1 <= len(col2.frames) <= 6  # <= 10 fps, about 5 in 0.55 s
+    elapsed = time.monotonic() - t0  # a slow runner oversleeps; bound by the real time
+    assert 1 <= len(col2.frames) <= math.floor(elapsed * 10) + 1  # <= 10 fps
 
 
 @pytest.mark.case("V-05")

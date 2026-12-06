@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import io
 import json
 import os
@@ -236,7 +237,10 @@ def test_oversized_line_gets_an_error_and_the_server_keeps_running(
     assert protocol.MAX_LINE == 16 * 1024 * 1024
     monkeypatch.setattr(protocol, "MAX_LINE", 4096)
     with rig.unix() as c:
-        c.send_raw(b"{" + b" " * 9000)
+        # Small socket buffers (macOS): the server refuses and closes while the rest of the
+        # line is still being written. Its error reply is already queued for us.
+        with contextlib.suppress(BrokenPipeError):
+            c.send_raw(b"{" + b" " * 9000)
         r = c.read_reply()
         assert (
             r["ok"] is False and r["error"]["code"] == "usage" and "longer" in r["error"]["message"]
