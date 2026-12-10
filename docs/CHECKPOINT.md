@@ -36,3 +36,7 @@
 **2026-12-09:** version bumped to `0.2.0.dev0`; removed a stale agent worktree and its branch (its change was already on main as e412864).
 
 **Later 2026-12-09:** CI on the version bump failed once on Windows (rotary-flow test waited for the first `M5`, which is the job header); the test now waits for the footer `M5 S0`. Rerun was green on all three OSes. No work in progress; Tasks 25 and 2 still need the A5 and the owner.
+
+**Checkpoint before /compact 2026-12-09:** main at 4b8da62 plus this note, version `0.2.0.dev0`; CI green on all three OSes for 4b8da62; full build-host gate passed on the version bump (1424 passed, 1 skipped: needs root; matrix 184/184), and the later test-only fix passed 15 runs of its file there. No background jobs, agent worktrees or stashes. This session the owner asked for the version bump, worktree removal, and commit + push of the test fix. Next command: none pending; wait for the owner (Tasks 25/2 need the A5, do not start unasked).
+
+**2026-12-10:** re-verified after compaction: main = origin/main at 4b8da62, CI and docs green, no open issues or PRs, one worktree, no stashes; only this file is uncommitted. Next: Tasks 25/2 with the owner at the A5.
