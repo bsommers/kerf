@@ -32,3 +32,5 @@
 **Session end 2026-12-06:** working tree clean, main = origin/main at the checkpoint commit after f4440f7; GitHub CI green on all three OSes for `kerf simulate`. Build-host gate for `kerf simulate` passed (UI-04 48.1 ms, under budget). A/B of UI-04 alone on the build host: before simulate 30.8/19.4 ms, after 21.5/28.1 ms, so no regression; the host is just noisier than in earlier sessions. Watch UI-04 margins: if they keep creeping toward 50 ms, profile the single long gap. Next ideas, none started: bump to `0.2.0.dev0`; Tasks 25/2 need the A5 and the owner present.
 
 **Rechecked 2026-12-06 (before /compact):** tree clean, main = origin/main, no background jobs or agent worktrees. Nothing in progress; next work only on owner request (see Next ideas above).
+
+**2026-12-09:** version bumped to `0.2.0.dev0`; removed a stale agent worktree and its branch (its change was already on main as e412864).
