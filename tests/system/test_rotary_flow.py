@@ -171,9 +171,8 @@ def test_rotary_calibrate_stores_scale_and_scales_gcode(qtbot: QtBot, tmp_path: 
     codes = [wiz2.issue_list.item(i).text() for i in range(wiz2.issue_list.count())]
     assert not any("ROTARY_UNCALIBRATED" in c for c in codes)
     wiz2.start_button.click()
-    qtbot.waitUntil(
-        lambda: any(x.startswith("M5") for x in farm.fakes[-1].log[mark:]), timeout=15000
-    )
+    # the job starts and ends with M5 S0: wait for the footer, not the header
+    qtbot.waitUntil(lambda: farm.fakes[-1].log[mark:].count("M5 S0") >= 2, timeout=15000)
     job = [x for x in farm.fakes[-1].log[mark:] if not x.startswith("RT:")]
     assert _y_max(job) == pytest.approx(60.0 * k1, abs=0.01)  # rect spans design Y 50..60
 

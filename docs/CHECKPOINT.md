@@ -34,3 +34,5 @@
 **Rechecked 2026-12-06 (before /compact):** tree clean, main = origin/main, no background jobs or agent worktrees. Nothing in progress; next work only on owner request (see Next ideas above).
 
 **2026-12-09:** version bumped to `0.2.0.dev0`; removed a stale agent worktree and its branch (its change was already on main as e412864).
+
+**Later 2026-12-09:** CI on the version bump failed once on Windows (rotary-flow test waited for the first `M5`, which is the job header); the test now waits for the footer `M5 S0`. Rerun was green on all three OSes. No work in progress; Tasks 25 and 2 still need the A5 and the owner.
