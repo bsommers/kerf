@@ -40,3 +40,5 @@
 **Checkpoint before /compact 2026-12-09:** main at 4b8da62 plus this note, version `0.2.0.dev0`; CI green on all three OSes for 4b8da62; full build-host gate passed on the version bump (1424 passed, 1 skipped: needs root; matrix 184/184), and the later test-only fix passed 15 runs of its file there. No background jobs, agent worktrees or stashes. This session the owner asked for the version bump, worktree removal, and commit + push of the test fix. Next command: none pending; wait for the owner (Tasks 25/2 need the A5, do not start unasked).
 
 **2026-12-10:** re-verified after compaction: main = origin/main at 4b8da62, CI and docs green, no open issues or PRs, one worktree, no stashes; only this file is uncommitted. Next: Tasks 25/2 with the owner at the A5.
+
+**Later 2026-12-10:** CI for 74d2e32 (docs only) failed once on macOS: `test_valid_huge_path_fast` took 1.19 s against 1.0 s; the rerun was green. At the owner's request it now measures again when over budget (limit unchanged). 5 runs of the file passed on the build host and a zero limit still fails; full gate not run. Committed and pushed at the owner's request.
