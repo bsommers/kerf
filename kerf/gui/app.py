@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -10,6 +11,16 @@ from PySide6.QtWidgets import QApplication
 
 from kerf.app.context import AppContext
 from kerf.gui.main_window import MainWindow
+
+
+def freeze_startup_heap() -> None:
+    """Move everything alive after startup out of the cyclic GC's scan.
+
+    Full collections walk every tracked object; with the Qt wrappers and imported modules that
+    is 15-20 ms on the GUI thread, which shows up as a stall while a job streams (UI-04).
+    """
+    gc.collect()
+    gc.freeze()
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -21,6 +32,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         window.open_project(Path(args[1]))
     window.show()
     window.canvas.view.fit_bed()
+    freeze_startup_heap()
     return app.exec()
 
 

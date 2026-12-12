@@ -27,6 +27,27 @@ gui = Analysis(
     excludes=excludes,
     noarchive=False,
 )
+
+# kerf imports only QtCore/QtGui/QtWidgets. PyInstaller still collects every Qt library the
+# plugins link against; drop the ones nothing here can load (QML/Quick, PDF, translations, the
+# GTK theme plugin and the system libraries only it pulls in). Qt falls back to its own style.
+_DROP = (
+    "libQt6Qml", "libQt6Quick", "libQt6Pdf", "libQt6OpenGL", "libQt6VirtualKeyboard",
+    "libQt6Svg", "libqpdf", "libqsvg", "libqgtk3", "libgtk-3", "libgdk-3", "libglycin",
+    "PySide6/Qt/translations", "PySide6/QtNetwork", "libQt6Network",
+    "libtinysparql", "libxml2", "libicudata.so.78", "libicuuc.so.78", "libgdk_pixbuf", "libpango",
+    "libcairo", "libjson-glib",
+)
+
+
+def _keep(entry):
+    return not any(token in entry[0] for token in _DROP)
+
+
+for _a in (cli, gui):
+    _a.binaries = [b for b in _a.binaries if _keep(b)]
+    _a.datas = [d for d in _a.datas if _keep(d)]
+
 MERGE((cli, "kerf", "kerf"), (gui, "kerf-gui", "kerf-gui"))
 
 cli_pyz = PYZ(cli.pure)

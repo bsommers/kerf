@@ -26,6 +26,7 @@ from kerf.core.geometry import Pt
 from kerf.grbl.controller import ConsoleLine, ControllerState, LineAcked, StatusUpdated
 from kerf.grbl.ports import PortInfo
 from kerf.grbl.protocol import MachineState, StatusReport
+from kerf.gui.app import freeze_startup_heap
 from kerf.gui.console import MAX_LINES
 from kerf.gui.main_window import MainWindow
 from kerf.plan.job import JobPlan
@@ -52,6 +53,7 @@ def test_event_loop_stall_under_50ms_during_stream_status_and_ack_storm(
     win = MainWindow(ctx)
     qtbot.addWidget(win)
     win.resize(1280, 800)
+    freeze_startup_heap()  # as kerf-gui does after startup
     win.show()
     qtbot.waitExposed(win)
     win._load(simple_doc(), AssetStore(), None)
