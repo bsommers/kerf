@@ -4,19 +4,18 @@
 
 from __future__ import annotations
 
-import _thread
 import csv
 import json
 import os
 import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
+from kerf.app import commands
 from kerf.grbl.ports import PortInfo
 from kerf.grbl.transport import Transport, TransportClosed
 from tests.support.appkit import FakeFarm, make_ctx, run_cli, simple_doc, write_project
@@ -172,28 +171,31 @@ def test_run_out_of_bed_is_refused_with_exit_3_and_nothing_streamed(
 
 
 @pytest.mark.case("L-04")
-def test_run_ctrl_c_stops_and_exits_130(tmp_path: Path, need_gcode: None) -> None:
+def test_run_ctrl_c_stops_and_exits_130(
+    tmp_path: Path, need_gcode: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     farm = FakeFarm(time_scale=1.0)  # real-time motion so the job is still running
     ctx = make_ctx(tmp_path, farm)
     doc = simple_doc()
-    doc.layers[0].settings.speed_mm_min = 600  # 20 mm sides at 10 mm/s
+    doc.layers[0].settings.speed_mm_min = 600  # about 6 s of cutting at 10 mm/s
     proj = write_project(tmp_path / "p.kerf", doc)
 
-    def interrupt_when_streaming() -> None:
+    # Raise from inside the job wait: an asynchronous interrupt_main() can land in a
+    # gc callback or __del__, where Python discards it and the job runs to the end.
+    def interrupt_once_streaming(*_args: object, **_kwargs: object) -> None:
         end = time.monotonic() + 30
         while time.monotonic() < end:
-            if farm.fakes and any(x.startswith("G1") for x in farm.fakes[-1].log):
-                _thread.interrupt_main()
-                return
+            if any(x.startswith("G1") for x in farm.fakes[-1].log):
+                raise KeyboardInterrupt
             time.sleep(0.01)
+        pytest.fail("the job never started streaming")
 
-    t = threading.Thread(target=interrupt_when_streaming, daemon=True)
-    t.start()
-    code, _, err = run_cli(ctx, "--port", "fake://", "run", "--confirm-safety", str(proj))
-    t.join(5)
+    monkeypatch.setattr(commands, "wait_job", interrupt_once_streaming)
+    code, out, err = run_cli(ctx, "--port", "fake://", "run", "--confirm-safety", str(proj))
     assert code == 130, err
+    assert "job stopped and the laser is off" in out + err
     log = farm.fakes[-1].log
-    assert any(x.startswith("RT:") for x in log)  # hold / reset went out
+    assert "RT:HOLD" in log and "RT:RESET" in log
     assert not any(x.startswith("M3") for x in log)
 
 
