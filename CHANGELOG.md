@@ -7,6 +7,9 @@ All notable changes to Kerf are listed here. Versions follow [Semantic Versionin
 ### Added
 - `kerf simulate`: the command-line Virtual A5. Dry-runs a project through the real job path (plan, preflight, G-code, streaming) on the built-in simulator with no hardware; reports lines, burn and travel length, max power and machine time (`--speed N` or `--instant`, `--json`), and `--png FILE` draws what ran.
 
+### Fixed
+- `kerf run`: a Ctrl-C can no longer be lost. The interrupt is also recorded, so the job is stopped (or not started) even if Python discards the exception.
+
 ## 0.1.0 (2026-12-06), pre-release
 
 First public pre-release. **Not yet tested on a real laser:** everything below has been verified against Kerf's built-in GRBL simulator only. Hardware-in-the-loop testing on the ATOMSTACK A5 comes before 1.0. Do not leave a running laser unattended, and wear eyewear rated for your laser.

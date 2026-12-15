@@ -4,18 +4,22 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 from PIL import Image
 
 from kerf.app import commands
+from kerf.grbl.controller import Controller
 from kerf.grbl.ports import PortInfo
 from kerf.grbl.transport import Transport, TransportClosed
 from tests.support.appkit import FakeFarm, make_ctx, run_cli, simple_doc, write_project
@@ -197,6 +201,63 @@ def test_run_ctrl_c_stops_and_exits_130(
     log = farm.fakes[-1].log
     assert "RT:HOLD" in log and "RT:RESET" in log
     assert not any(x.startswith("M3") for x in log)
+
+
+def _swallowed_sigint() -> None:
+    """A real SIGINT whose KeyboardInterrupt is lost, as in a gc callback or __del__."""
+    with contextlib.suppress(KeyboardInterrupt):
+        signal.raise_signal(signal.SIGINT)
+
+
+@pytest.mark.case("L-04")
+def test_run_discarded_ctrl_c_still_stops_the_job(
+    tmp_path: Path, need_gcode: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    farm = FakeFarm(time_scale=1.0)
+    ctx = make_ctx(tmp_path, farm)
+    doc = simple_doc()
+    doc.layers[0].settings.speed_mm_min = 600  # about 6 s of cutting at 10 mm/s
+    proj = write_project(tmp_path / "p.kerf", doc)
+    real_wait = commands.wait_job
+
+    def lose_interrupt_then_wait(*args: Any, **kwargs: Any) -> None:
+        end = time.monotonic() + 30
+        while not any(x.startswith("G1") for x in farm.fakes[-1].log):
+            assert time.monotonic() < end, "the job never started streaming"
+            time.sleep(0.01)
+        _swallowed_sigint()
+        real_wait(*args, **kwargs)
+
+    monkeypatch.setattr(commands, "wait_job", lose_interrupt_then_wait)
+    before = signal.getsignal(signal.SIGINT)
+    code, out, err = run_cli(ctx, "--port", "fake://", "run", "--confirm-safety", str(proj))
+    assert code == 130, err
+    assert "job stopped and the laser is off" in out + err
+    log = farm.fakes[-1].log
+    assert "RT:HOLD" in log and "RT:RESET" in log
+    assert signal.getsignal(signal.SIGINT) is before
+
+
+@pytest.mark.case("L-04")
+def test_run_discarded_ctrl_c_before_streaming_sends_no_job(
+    tmp_path: Path, need_gcode: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    farm = FakeFarm()
+    ctx = make_ctx(tmp_path, farm)
+    proj = write_project(tmp_path / "p.kerf")
+    real_load = commands.load_project
+
+    def lose_interrupt_while_loading(path: Path) -> Any:
+        _swallowed_sigint()
+        return real_load(path)
+
+    monkeypatch.setattr(commands, "load_project", lose_interrupt_while_loading)
+    started: list[object] = []
+    monkeypatch.setattr(Controller, "run_job", lambda *a, **_k: started.append(a))
+    code, _, err = run_cli(ctx, "--port", FAKE, "run", "--confirm-safety", str(proj))
+    assert code == 130, err
+    assert not started
+    assert not [x for x in farm.sent() if x.startswith(("G0", "G1", "M3", "M4"))]
 
 
 @pytest.mark.case("L-04")

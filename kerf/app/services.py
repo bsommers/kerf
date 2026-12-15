@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import signal
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 from types import MappingProxyType, TracebackType
@@ -337,15 +338,51 @@ class MachineSession:
             self.controller.disconnect()
 
 
+@contextlib.contextmanager
+def sigint_flag() -> Iterator[threading.Event]:
+    """Remember Ctrl-C: SIGINT sets the yielded event and still raises KeyboardInterrupt.
+
+    Python discards an exception raised inside a gc callback or ``__del__``, so the raise
+    alone can lose a stop request. An ignored SIGINT stays ignored; off the main thread no
+    handler can be installed and the event is never set.
+    """
+    seen = threading.Event()
+    if (
+        threading.current_thread() is not threading.main_thread()
+        or signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+    ):
+        yield seen
+        return
+
+    def handler(_signum: int, _frame: object) -> None:
+        seen.set()
+        raise KeyboardInterrupt
+
+    old = signal.signal(signal.SIGINT, handler)
+    try:
+        yield seen
+    finally:
+        signal.signal(signal.SIGINT, signal.default_int_handler if old is None else old)
+
+
+def _check_cancelled(cancelled: Callable[[], bool] | None) -> None:
+    if cancelled is not None and cancelled():
+        raise KeyboardInterrupt
+
+
 def wait_job(
     handle: JobHandle,
     controller: Controller,
     poll: float = 0.1,
     on_tick: Callable[[], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
 ) -> None:
     """Block until JobFinished (A8). Raises MachineFault on failure; KeyboardInterrupt passes.
-    ``on_tick`` runs after every poll that finds the job still going."""
+    ``on_tick`` runs after every poll that finds the job still going. ``cancelled`` is checked
+    every poll and raises KeyboardInterrupt when true."""
+    _check_cancelled(cancelled)
     while not handle.wait(poll):
+        _check_cancelled(cancelled)
         if on_tick is not None:
             on_tick()
         if controller.state in (ControllerState.DISCONNECTED, ControllerState.ERROR):
@@ -472,11 +509,13 @@ class JobService:
         opts: JobOptions,
         *,
         confirm_safety: bool,
+        cancelled: Callable[[], bool] | None = None,
     ) -> RunningJob:
         self._acknowledge(confirm_safety)
         prepared = self.prepare(doc, assets, opts)
         self._gate(prepared)
         lines = list(self._emit(prepared.plan, self.machine.s_max, self.machine.air))
+        _check_cancelled(cancelled)  # last chance before anything is streamed
         try:
             handle = self.controller.run_job(
                 lines, len(lines), est_seconds=prepared.plan.est_seconds

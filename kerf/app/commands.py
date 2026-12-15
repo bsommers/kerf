@@ -24,6 +24,7 @@ from kerf.app.services import (
     emit_lines,
     plan_and_transform,
     resolve_port,
+    sigint_flag,
     wait_future,
     wait_job,
 )
@@ -328,14 +329,15 @@ class RunParams(Params):
 def _run(ctx: AppContext, p: RunParams) -> Result:
     _require_confirm(p.confirm_safety, "run")
     opts = job_options(ctx, p.origin, p.anchor, None, None)
-    doc, assets = load_project(p.project)
-    with _session(ctx) as ms:
-        jobs = JobService(ctx, ms)
-        try:
-            run = jobs.start(doc, assets, opts, confirm_safety=True)
-            wait_job(run.handle, ms.controller)
-        except KeyboardInterrupt:
-            return _interrupted(ms, "job")
+    with sigint_flag() as stop:
+        doc, assets = load_project(p.project)
+        with _session(ctx) as ms:
+            jobs = JobService(ctx, ms)
+            try:
+                run = jobs.start(doc, assets, opts, confirm_safety=True, cancelled=stop.is_set)
+                wait_job(run.handle, ms.controller, cancelled=stop.is_set)
+            except KeyboardInterrupt:
+                return _interrupted(ms, "job")
     data = {"ok": True, "lines": run.lines, "est_seconds": run.plan.est_seconds}
     return Result(data, f"job complete ({run.lines} lines)", notes=_warn_notes(run.issues))
 
