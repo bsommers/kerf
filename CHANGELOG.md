@@ -9,6 +9,7 @@ All notable changes to Kerf are listed here. Versions follow [Semantic Versionin
 
 ### Fixed
 - `kerf run`: a Ctrl-C can no longer be lost. The interrupt is also recorded, so the job is stopped (or not started) even if Python discards the exception.
+- `kerf batch`: the same fix; after a Ctrl-C no further copy is asked about, moved to or burned.
 
 ## 0.1.0 (2026-12-06), pre-release
 

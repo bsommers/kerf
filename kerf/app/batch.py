@@ -13,7 +13,13 @@ from typing import Annotated, Any, Final, Literal
 
 from pydantic import Field, ValidationError
 
-from kerf.app.services import JobOptions, JobService, MachineFault, wait_job
+from kerf.app.services import (
+    JobOptions,
+    JobService,
+    MachineFault,
+    check_cancelled,
+    wait_job,
+)
 from kerf.core.assets import AssetStore
 from kerf.core.atomic import atomic_write
 from kerf.core.document import Document, KerfModel
@@ -222,8 +228,10 @@ class BatchRunner:
         *,
         confirm_safety: bool = False,
         on_event: Callable[[BatchEvent], None] | None = None,
+        cancelled: Callable[[], bool] | None = None,
     ) -> None:
         self.on_event = on_event
+        self.cancelled = cancelled
         self.batch_path = Path(batch_path)
         self.jobs = job_service
         self.prompt = prompt
@@ -296,6 +304,7 @@ class BatchRunner:
             for ci in range(job.spec.copies):
                 if (ji, ci) in done:
                     continue
+                check_cancelled(self.cancelled)  # before asking about another copy
                 # Owner decision 2026-12-05: always pause before every copy after the first,
                 # whatever the batch file says; the file's own prompt joins the same question.
                 message = between_copies_message(
@@ -303,7 +312,9 @@ class BatchRunner:
                 )
                 if message is not None:
                     self._emit("waiting", batch, ji, ci)
-                if message is not None and not self.prompt(message):
+                proceed = message is None or self.prompt(message)
+                check_cancelled(self.cancelled)  # before go_to moves the head
+                if not proceed:
                     report.aborted = True
                     report.completed = sorted(done)
                     self._write_state(batch, done, failed)
@@ -320,9 +331,13 @@ class BatchRunner:
                 self._emit("copy", batch, ji, ci)
                 try:
                     run = self.jobs.start(
-                        job.doc, job.assets, opts, confirm_safety=self.confirm_safety
+                        job.doc,
+                        job.assets,
+                        opts,
+                        confirm_safety=self.confirm_safety,
+                        cancelled=self.cancelled,
                     )
-                    wait_job(run.handle, self.jobs.controller)
+                    wait_job(run.handle, self.jobs.controller, cancelled=self.cancelled)
                 except KerfError as exc:
                     failed[f"{ji}:{ci}"] = str(exc)
                     report.completed = sorted(done)

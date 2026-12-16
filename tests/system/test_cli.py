@@ -18,7 +18,8 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from kerf.app import commands
+from kerf.app import batch, commands
+from kerf.app.services import JobService
 from kerf.grbl.controller import Controller
 from kerf.grbl.ports import PortInfo
 from kerf.grbl.transport import Transport, TransportClosed
@@ -258,6 +259,120 @@ def test_run_discarded_ctrl_c_before_streaming_sends_no_job(
     assert code == 130, err
     assert not started
     assert not [x for x in farm.sent() if x.startswith(("G0", "G1", "M3", "M4"))]
+
+
+def _write_batch(tmp_path: Path, copies: int, extra: str = "", speed: int = 3000) -> Path:
+    doc = simple_doc()
+    doc.layers[0].settings.speed_mm_min = speed
+    write_project(tmp_path / "p.kerf", doc)
+    path = tmp_path / "b.kerfbatch.toml"
+    path.write_text(f'schema_version = 1\n[[job]]\nproject = "p.kerf"\ncopies = {copies}\n{extra}')
+    return path
+
+
+@pytest.mark.case("L-04")
+def test_batch_discarded_ctrl_c_still_stops_the_job(
+    tmp_path: Path, need_gcode: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    farm = FakeFarm(time_scale=1.0)
+    ctx = make_ctx(tmp_path, farm)
+    path = _write_batch(tmp_path, 1, speed=600)  # about 6 s of cutting at 10 mm/s
+    real_wait = batch.wait_job
+
+    def lose_interrupt_then_wait(*args: Any, **kwargs: Any) -> None:
+        end = time.monotonic() + 30
+        while not any(x.startswith("G1") for x in farm.fakes[-1].log):
+            assert time.monotonic() < end, "the job never started streaming"
+            time.sleep(0.01)
+        _swallowed_sigint()
+        real_wait(*args, **kwargs)
+
+    monkeypatch.setattr(batch, "wait_job", lose_interrupt_then_wait)
+    before = signal.getsignal(signal.SIGINT)
+    code, out, err = run_cli(ctx, "--port", "fake://", "batch", "--confirm-safety", str(path))
+    assert code == 130, err
+    assert "batch stopped and the laser is off" in out + err
+    log = farm.fakes[-1].log
+    assert "RT:HOLD" in log and "RT:RESET" in log
+    assert signal.getsignal(signal.SIGINT) is before
+
+
+@pytest.mark.case("L-04")
+def test_batch_discarded_ctrl_c_while_loading_sends_no_job(
+    tmp_path: Path, need_gcode: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    farm = FakeFarm()
+    ctx = make_ctx(tmp_path, farm)
+    path = _write_batch(tmp_path, 1, 'prompt = "Load the stock"\n')
+    real_load = commands.load_batch
+
+    def lose_interrupt_while_loading(p: Path) -> Any:
+        _swallowed_sigint()
+        return real_load(p)
+
+    monkeypatch.setattr(commands, "load_batch", lose_interrupt_while_loading)
+    asked: list[str] = []
+    monkeypatch.setattr(commands, "_tty_prompt", lambda m: asked.append(m) or True)
+    started: list[object] = []
+    monkeypatch.setattr(Controller, "run_job", lambda *a, **_k: started.append(a))
+    code, _, err = run_cli(ctx, "--port", FAKE, "batch", "--confirm-safety", str(path))
+    assert code == 130, err
+    assert not asked and not started
+
+
+@pytest.mark.case("L-04")
+@pytest.mark.parametrize("when", ["after_copy", "at_prompt"])
+def test_batch_discarded_ctrl_c_between_copies_moves_and_burns_nothing_more(
+    tmp_path: Path, need_gcode: None, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    ctx = make_ctx(tmp_path, FakeFarm())
+    path = _write_batch(tmp_path, 2, 'origin_mode = "current_position"\n')
+    asked: list[str] = []
+
+    def prompt(message: str) -> bool:
+        asked.append(message)
+        if when == "at_prompt":
+            _swallowed_sigint()
+        return True
+
+    waits: list[None] = []
+    real_wait = batch.wait_job
+
+    def wait_then_maybe_lose_interrupt(*args: Any, **kwargs: Any) -> None:
+        real_wait(*args, **kwargs)
+        waits.append(None)
+        if when == "after_copy":
+            _swallowed_sigint()
+
+    monkeypatch.setattr(commands, "_tty_prompt", prompt)
+    monkeypatch.setattr(batch, "wait_job", wait_then_maybe_lose_interrupt)
+    moves: list[object] = []
+    monkeypatch.setattr(JobService, "go_to", lambda *a, **_k: moves.append(a))
+    code, _, err = run_cli(ctx, "--port", FAKE, "batch", "--confirm-safety", str(path))
+    assert code == 130, err
+    assert len(waits) == 1 and not moves
+    assert len(asked) == (1 if when == "at_prompt" else 0)
+
+
+@pytest.mark.case("L-04")
+def test_batch_discarded_ctrl_c_during_the_move_back_burns_nothing_more(
+    tmp_path: Path, need_gcode: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx = make_ctx(tmp_path, FakeFarm())
+    path = _write_batch(tmp_path, 2, 'origin_mode = "current_position"\n')
+    monkeypatch.setattr(commands, "_tty_prompt", lambda _m: True)
+    monkeypatch.setattr(JobService, "go_to", lambda *_a, **_k: _swallowed_sigint())
+    real_run = Controller.run_job
+    started: list[object] = []
+
+    def record(*args: Any, **kwargs: Any) -> Any:
+        started.append(args)
+        return real_run(*args, **kwargs)
+
+    monkeypatch.setattr(Controller, "run_job", record)
+    code, _, err = run_cli(ctx, "--port", FAKE, "batch", "--confirm-safety", str(path))
+    assert code == 130, err
+    assert len(started) == 1
 
 
 @pytest.mark.case("L-04")

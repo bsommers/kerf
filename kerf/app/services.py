@@ -365,7 +365,7 @@ def sigint_flag() -> Iterator[threading.Event]:
         signal.signal(signal.SIGINT, signal.default_int_handler if old is None else old)
 
 
-def _check_cancelled(cancelled: Callable[[], bool] | None) -> None:
+def check_cancelled(cancelled: Callable[[], bool] | None) -> None:
     if cancelled is not None and cancelled():
         raise KeyboardInterrupt
 
@@ -380,9 +380,9 @@ def wait_job(
     """Block until JobFinished (A8). Raises MachineFault on failure; KeyboardInterrupt passes.
     ``on_tick`` runs after every poll that finds the job still going. ``cancelled`` is checked
     every poll and raises KeyboardInterrupt when true."""
-    _check_cancelled(cancelled)
+    check_cancelled(cancelled)
     while not handle.wait(poll):
-        _check_cancelled(cancelled)
+        check_cancelled(cancelled)
         if on_tick is not None:
             on_tick()
         if controller.state in (ControllerState.DISCONNECTED, ControllerState.ERROR):
@@ -515,7 +515,7 @@ class JobService:
         prepared = self.prepare(doc, assets, opts)
         self._gate(prepared)
         lines = list(self._emit(prepared.plan, self.machine.s_max, self.machine.air))
-        _check_cancelled(cancelled)  # last chance before anything is streamed
+        check_cancelled(cancelled)  # last chance before anything is streamed
         try:
             handle = self.controller.run_job(
                 lines, len(lines), est_seconds=prepared.plan.est_seconds

@@ -478,17 +478,24 @@ def _tty_prompt(message: str) -> bool:
 
 def _batch(ctx: AppContext, p: BatchParams) -> Result:
     _require_confirm(p.confirm_safety, "batch")
-    batch = load_batch(p.batchfile)  # validates the file and every project first
-    if ctx.options.machine is None:
-        ctx.options.machine = batch.machine
-    if ctx.options.port is None:
-        ctx.options.port = batch.port
-    with _session(ctx) as ms:
-        runner = BatchRunner(p.batchfile, JobService(ctx, ms), _tty_prompt, confirm_safety=True)
-        try:
-            report = runner.run(resume=p.resume)
-        except KeyboardInterrupt:
-            return _interrupted(ms, "batch")
+    with sigint_flag() as stop:
+        batch = load_batch(p.batchfile)  # validates the file and every project first
+        if ctx.options.machine is None:
+            ctx.options.machine = batch.machine
+        if ctx.options.port is None:
+            ctx.options.port = batch.port
+        with _session(ctx) as ms:
+            runner = BatchRunner(
+                p.batchfile,
+                JobService(ctx, ms),
+                _tty_prompt,
+                confirm_safety=True,
+                cancelled=stop.is_set,
+            )
+            try:
+                report = runner.run(resume=p.resume)
+            except KeyboardInterrupt:
+                return _interrupted(ms, "batch")
     data = {
         "ok": not report.aborted,
         "aborted": report.aborted,
