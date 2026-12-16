@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import base64
-import contextlib
+import errno
 import io
 import json
 import os
@@ -239,8 +239,11 @@ def test_oversized_line_gets_an_error_and_the_server_keeps_running(
     with rig.unix() as c:
         # Small socket buffers (macOS): the server refuses and closes while the rest of the
         # line is still being written. Its error reply is already queued for us.
-        with contextlib.suppress(BrokenPipeError):
+        try:
             c.send_raw(b"{" + b" " * 9000)
+        except OSError as exc:  # macOS may say "not connected" instead of "broken pipe"
+            if exc.errno not in (errno.EPIPE, errno.ENOTCONN):
+                raise
         r = c.read_reply()
         assert (
             r["ok"] is False and r["error"]["code"] == "usage" and "longer" in r["error"]["message"]
