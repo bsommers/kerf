@@ -85,3 +85,4 @@ nav:
       - Data model: specs/001-kerf-laser-app/data-model.md
       - Quickstart: specs/001-kerf-laser-app/quickstart.md
       - HIL checklist: specs/001-kerf-laser-app/checklists/hil.md
+      - Hardware records: hardware/README.md
